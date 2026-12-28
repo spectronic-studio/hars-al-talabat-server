@@ -12,7 +12,8 @@ const crypto = require('crypto');
 
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
-const DATA_DIR = path.join(__dirname, 'data');
+// DATA_DIR صريح عند ربط قرص دائم (Render Persistent Disk: /var/data)؛ افتراضياً مجلد data المحلي
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'store.json');
 const APP_CANDIDATES = [
   path.join(__dirname, '..', 'hars-al-talabat.html'),
@@ -29,13 +30,48 @@ try {
 } catch (_) {}
 
 let writeChain = Promise.resolve();
+let lastSnapshotAt = 0;
+try {
+  const bdir = path.join(DATA_DIR, 'backups');
+  if (fs.existsSync(bdir)) {
+    const files = fs.readdirSync(bdir).filter(f => f.endsWith('.json'));
+    if (files.length) lastSnapshotAt = Math.max(...files.map(f => fs.statSync(path.join(bdir, f)).mtimeMs));
+  }
+} catch (_) {}
+function maybeSnapshot() {
+  if (!Object.keys(store.workspaces || {}).length) return;
+  if (Date.now() - lastSnapshotAt < 20 * 3600 * 1000) return;
+  lastSnapshotAt = Date.now();
+  try {
+    const bdir = path.join(DATA_DIR, 'backups');
+    fs.mkdirSync(bdir, { recursive: true });
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    fs.copyFileSync(DATA_FILE, path.join(bdir, `store-${stamp}.json`));
+    const files = fs.readdirSync(bdir).filter(f => f.startsWith('store-') && f.endsWith('.json')).sort();
+    while (files.length > 14) fs.unlinkSync(path.join(bdir, files.shift()));
+  } catch (err) { console.error('snapshot error:', err.message); }
+}
 function persist() {
   writeChain = writeChain.then(() => {
     const tmp = DATA_FILE + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(store), 'utf8');
     fs.renameSync(tmp, DATA_FILE);
+    maybeSnapshot();
   }).catch(err => console.error('persist error:', err.message));
   return writeChain;
+}
+
+/* حماية من الإغراق: حد طلبات للنقاط العامة (طلب COD وتأكيد الزبون) لكل IP */
+const rateHits = new Map();
+function rateLimited(req, max = 12, windowMs = 60000) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim() || 'unknown';
+  const now = Date.now();
+  const arr = (rateHits.get(ip) || []).filter(t => now - t < windowMs);
+  if (arr.length >= max) { rateHits.set(ip, arr); return true; }
+  arr.push(now);
+  rateHits.set(ip, arr);
+  if (rateHits.size > 5000) rateHits.clear();
+  return false;
 }
 
 function json(res, code, obj, extra = {}) {
@@ -396,6 +432,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && p === '/api/public-order') {
+      if (rateLimited(req)) return json(res, 429, { ok: false, error: 'rate limited' });
       const body = await readBody(req, 8192);
       if (!validKey(body.key)) return json(res, 400, { ok: false, error: 'invalid key' });
       const byCodEntry = Object.entries(store.workspaces).find(([, w]) => w.codKey === body.key);
@@ -439,6 +476,7 @@ const server = http.createServer(async (req, res) => {
 
     const cm = p.match(/^\/api\/confirm\/([a-f0-9]{24,64})$/i);
     if (req.method === 'POST' && cm) {
+      if (rateLimited(req, 30)) return json(res, 429, { ok: false, error: 'rate limited' });
       const body = await readBody(req, 4096);
       const decision = body.decision === 'confirmed' ? 'confirmed' : body.decision === 'declined' ? 'declined' : null;
       if (!decision) return json(res, 400, { ok: false, error: 'invalid decision' });
@@ -470,7 +508,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && (p === '/' || p === '/index.html' || p === '/app.html')) {
       if (!fs.existsSync(APP_FILE)) return html(res, 500, '<h1>App bundle missing — run node build.js</h1>');
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
       fs.createReadStream(APP_FILE).pipe(res);
       return;
     }
