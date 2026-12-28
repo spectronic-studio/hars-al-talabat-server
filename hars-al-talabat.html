@@ -911,9 +911,11 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
 
   /* ---------- مزامنة الخادم (رابط تأكيد الزبون يُحدّث اللوحة تلقائياً) ---------- */
   const SHOP_KEY_STORAGE = 'orderguard_shop_key';
+  const COD_KEY_STORAGE = 'orderguard_cod_key';
   let sync = {
     online: false,
     key: '',
+    codKey: '',
     rev: 0,
     timer: null,
     pushTimer: null,
@@ -941,9 +943,11 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
     return `${location.origin}/c/${o.confirmToken}`;
   }
   function codOrderLink(src = ''){
-    if(!sync.online || !sync.key) return '';
+    if(!sync.online) return '';
+    const k = sync.codKey || sync.key;
+    if(!k) return '';
     const q = src ? `?src=${encodeURIComponent(src)}` : '';
-    return `${location.origin}/o/${sync.key}${q}`;
+    return `${location.origin}/o/${k}${q}`;
   }
   async function apiFetch(path, opts = {}){
     const r = await fetch(path, { cache:'no-store', ...opts });
@@ -979,7 +983,7 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
       const r = await apiFetch('/api/state', {
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ key: sync.key, state, baseRev: sync.rev })
+        body: JSON.stringify({ key: sync.key, codKey: sync.codKey || '', state, baseRev: sync.rev })
       });
       if(r.ok && r.data?.rev){ sync.rev = r.data.rev; }
       else if(r.status === 409 && r.data?.state){ applyRemote(r.data, false); }
@@ -1021,6 +1025,9 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
       sync.key = params.get('key') || localStorage.getItem(SHOP_KEY_STORAGE) || randomKey();
       if(!validShopKey(sync.key)) sync.key = randomKey();
       localStorage.setItem(SHOP_KEY_STORAGE, sync.key);
+      sync.codKey = localStorage.getItem(COD_KEY_STORAGE) || randomKey();
+      if(!validShopKey(sync.codKey) || sync.codKey === sync.key) sync.codKey = randomKey();
+      localStorage.setItem(COD_KEY_STORAGE, sync.codKey);
       const r = await apiFetch('/api/state?key=' + encodeURIComponent(sync.key));
       if(r.ok && r.data?.state && Array.isArray(r.data.state.orders)){
         applyRemote(r.data, false);
