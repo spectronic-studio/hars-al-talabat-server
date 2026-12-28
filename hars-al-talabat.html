@@ -446,6 +446,33 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
   .btn span{font-size:12px}
   .confirm-actions{grid-template-columns:1fr}
 }
+/* بوابة الدخول والحساب (المرحلة 1) */
+.auth-gate{position:fixed;inset:0;z-index:2000;background:var(--bg,#F6F1E9);display:grid;place-items:center;padding:18px;overflow:auto}
+.auth-gate[hidden]{display:none!important}
+.auth-card{width:100%;max-width:420px;background:#fff;border:1px solid var(--line,#E4DACB);border-radius:22px;padding:26px 24px;box-shadow:0 16px 44px rgba(90,67,46,.14)}
+.auth-brand{display:flex;align-items:center;gap:10px;color:var(--brown-800,#5B432E);font-size:15px;margin-bottom:18px}
+.auth-mark{width:36px;height:36px;border-radius:11px;background:var(--brown-700,#7A5A3C);color:#F6F1E9;display:grid;place-items:center}
+.auth-mark .ic{width:20px;height:20px}
+.auth-card h1{font-size:21px;margin:0 0 6px;color:var(--brown-900,#4A3726)}
+.auth-card .muted{margin:0 0 18px;font-size:13.5px}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg,#F6F1E9);padding:4px;border-radius:12px;margin-bottom:16px}
+.auth-tab{border:0;background:transparent;border-radius:9px;padding:10px;font:700 14px system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--muted,#7A6E61);cursor:pointer}
+.auth-tab.active{background:#fff;color:var(--brown-900,#4A3726);box-shadow:0 2px 8px rgba(90,67,46,.1)}
+.auth-form{display:grid;gap:12px}
+.auth-form .field span{display:block;font-size:12.5px;font-weight:700;color:var(--brown-800,#5B432E);margin-bottom:5px}
+.auth-form input{width:100%;border:1px solid var(--line,#DDD2BE);border-radius:12px;padding:12px 13px;font:15px system-ui,"Segoe UI",Tahoma,sans-serif;background:#fff;color:var(--brown-900,#3A322A)}
+.auth-error{color:var(--bad,#B03A2E);font-size:13px;margin:2px 0;background:#FDF0EE;border:1px solid #F3D5D0;border-radius:10px;padding:9px 11px}
+.auth-error[hidden]{display:none}
+.auth-foot{text-align:center;color:var(--muted,#9A8E80);font-size:12px;margin:16px 0 0}
+.acc-block{border:1px solid var(--line,#E4DACB);border-radius:14px;padding:14px;margin-bottom:12px;background:var(--bg-soft,#FCF9F4)}
+.acc-block h3{margin:0 0 8px;font-size:14px;color:var(--brown-900,#4A3726)}
+.acc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line,#EDE4D5);flex-wrap:wrap;font-size:13px}
+.acc-row:first-of-type{border-top:0}
+.acc-inline{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.acc-inline input,.acc-inline select{border:1px solid var(--line,#DDD2BE);border-radius:10px;padding:9px 11px;font:14px system-ui,"Segoe UI",Tahoma,sans-serif;flex:1;min-width:140px}
+.acc-logs{max-height:210px;overflow:auto;font-size:12px;color:var(--muted,#7A6E61)}
+.acc-logs div{padding:5px 0;border-top:1px solid var(--line,#EDE4D5)}
+
 @media print{
   body{background:#fff}
   .sidebar,.topbar,.content,.toasts,.no-print{display:none!important}
@@ -483,7 +510,28 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
     <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 9h18M16 14h2"/></symbol>
   </svg>
 
-  <div class="app" id="app">
+  <!-- بوابة الدخول / إنشاء الحساب (المرحلة 1) -->
+  <div class="auth-gate" id="authGate" hidden>
+    <div class="auth-card">
+      <div class="auth-brand"><span class="auth-mark"><svg class="ic"><use href="#i-shield"/></svg></span><strong>حارس الطلبات</strong></div>
+      <h1 id="authTitle">ادخل إلى متجرك</h1>
+      <p class="muted" id="authSub">بياناتك محفوظة على خادم دائم، وتبقى معك من أي جهاز.</p>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-authmode="login">دخول</button>
+        <button type="button" class="auth-tab" data-authmode="register">حساب جديد</button>
+      </div>
+      <form id="authForm" class="auth-form">
+        <label class="field field-full"><span>البريد الإلكتروني أو رقم الهاتف</span><input id="authIdentifier" required autocomplete="username" placeholder="name@example.com أو 055xxxxxxxx" /></label>
+        <label class="field field-full"><span>كلمة المرور</span><input id="authPassword" type="password" required minlength="10" autocomplete="current-password" placeholder="10 محارف على الأقل" /></label>
+        <label class="field field-full" id="authShopField" hidden><span>اسم المتجر</span><input id="authShopName" autocomplete="organization" placeholder="مثال: متجر أمينة" /></label>
+        <p id="authError" class="auth-error" hidden></p>
+        <button type="submit" class="btn btn-primary btn-block" id="authSubmit">دخول</button>
+      </form>
+      <p class="auth-foot">بلا بوابة دفع · الدفع عند الاستلام أولاً · بياناتك لك وحدك</p>
+    </div>
+  </div>
+
+  <div class="app" id="app" hidden>
     <!-- الشريط الجانبي -->
     <aside class="sidebar" id="sidebar">
       <div class="brand">
@@ -532,6 +580,7 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
           <span class="today-chip" id="syncBadge" hidden></span>
           <span class="today-chip" id="todayChip"></span>
           <button class="icon-btn" id="btnLang" title="FR / عربي">FR</button>
+          <button class="btn btn-ghost btn-sm" id="btnAccount"><svg class="ic"><use href="#i-gear"/></svg><span>الحساب</span></button>
           <button class="btn btn-primary" id="btnNewOrderTop"><svg class="ic"><use href="#i-plus"/></svg><span data-i18n="newOrder">طلب جديد</span></button>
         </div>
       </header>
@@ -725,18 +774,30 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
 
   <button id="botFab" class="btn btn-primary" style="position:fixed;bottom:18px;inset-inline-start:18px;z-index:1200;border-radius:999px;padding:12px 18px;box-shadow:0 10px 24px rgba(90,67,46,.35)"><svg class="ic"><use href="#i-spark"/></svg><span id="botFabLabel">اشرح لي</span></button>
 
+  <!-- الحساب: المتاجر، الأعضاء، سجل العمليات، التصدير والحذف -->
+  <div class="modal-wrap" id="accountModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div><h2>الحساب والمتاجر</h2><p class="muted" id="accWho"></p></div>
+        <button class="icon-btn" data-close="accountModal"><svg class="ic"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="modal-body" id="accBody"></div>
+    </div>
+  </div>
+
   <!-- الإشعارات -->
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
   <script>
 /* ============================================================
    حارس الطلبات — تطبيق إدارة طلبات التجار وتقليل المرتجعات
-   يعمل محلياً بالكامل، بلا خادم ولا حساب، ويحفظ البيانات في المتصفح
+   المرحلة 1: حسابات وجلسات وقاعدة PostgreSQL دائمة (RTL عربي / LTR فرنسي)
    ============================================================ */
 (() => {
   'use strict';
 
   const KEY = 'orderguard_v1';
+  const $ = s => document.querySelector(s);
 
   const WILAYAS = [
     ['01','أدرار','sahara'],['02','الشلف','north'],['03','الأغواط','sahara'],['04','أم البواقي','north'],
@@ -923,24 +984,27 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
     trackId: null
   };
 
-  /* ---------- مزامنة الخادم (رابط تأكيد الزبون يُحدّث اللوحة تلقائياً) ---------- */
-  const SHOP_KEY_STORAGE = 'orderguard_shop_key';
-  const COD_KEY_STORAGE = 'orderguard_cod_key';
+  /* ---------- الجلسة ومزامنة الخادم (رابط تأكيد الزبون يُحدّث اللوحة تلقائياً) ---------- */
   let sync = {
+    authed: false,
     online: false,
-    key: '',
-    codKey: '',
+    role: '',
+    workspaceId: '',
+    publicKey: '',
+    wsOverride: '',
     rev: 0,
     timer: null,
     pushTimer: null,
     pushing: false,
-    suppress: false
+    suppress: false,
+    user: null,
+    workspaces: []
   };
-  function randomKey(n = 24){
+  function randomKey(n = 16){
     const b = new Uint8Array(n);
     if(globalThis.crypto?.getRandomValues) crypto.getRandomValues(b);
     else for(let i=0;i<n;i++) b[i] = Math.floor(Math.random()*256);
-    return Array.from(b, x => x.toString(16).padStart(2,'0')).join('').slice(0, 32);
+    return Array.from(b, x => x.toString(16).padStart(2,'0')).join('');
   }
   function ensureTokens(){
     let changed = false;
@@ -953,18 +1017,18 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
     return changed;
   }
   function confirmLink(o){
-    if(!sync.online || !o?.confirmToken) return '';
+    if(!sync.authed || !o?.confirmToken) return '';
     return `${location.origin}/c/${o.confirmToken}`;
   }
   function codOrderLink(src = ''){
-    if(!sync.online) return '';
-    const k = sync.codKey || sync.key;
-    if(!k) return '';
+    if(!sync.authed || !sync.publicKey) return '';
     const q = src ? `?src=${encodeURIComponent(src)}` : '';
-    return `${location.origin}/o/${k}${q}`;
+    return `${location.origin}/o/${sync.publicKey}${q}`;
   }
   async function apiFetch(path, opts = {}){
-    const r = await fetch(path, { cache:'no-store', ...opts });
+    const headers = { ...(opts.headers || {}) };
+    if(sync.wsOverride) headers['x-workspace-id'] = sync.wsOverride;
+    const r = await fetch(path, { cache:'no-store', credentials:'same-origin', ...opts, headers });
     const ct = r.headers.get('content-type') || '';
     const data = ct.includes('application/json') ? await r.json() : null;
     return { ok: r.ok, status: r.status, data };
@@ -973,6 +1037,9 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
     const before = new Map(state.orders.map(o => [o.id, o.confirmDecision]));
     state = remote.state;
     sync.rev = remote.rev;
+    if(remote.publicKey) sync.publicKey = remote.publicKey;
+    if(remote.workspaceId) sync.workspaceId = remote.workspaceId;
+    if(remote.role) sync.role = remote.role;
     sync.suppress = true;
     try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(_){}
     sync.suppress = false;
@@ -989,74 +1056,120 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
     render();
   }
   async function pushState(){
-    if(!sync.online || sync.suppress) return;
-    if(sync.pushing) return;
+    if(!sync.authed || sync.suppress || sync.pushing || sync.role === 'readonly') return;
     sync.pushing = true;
     const had = ensureTokens();
     try{
       const r = await apiFetch('/api/state', {
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ key: sync.key, codKey: sync.codKey || '', state, baseRev: sync.rev })
+        body: JSON.stringify({ state, baseRev: sync.rev })
       });
-      if(r.ok && r.data?.rev){ sync.rev = r.data.rev; }
+      if(r.ok && r.data?.rev){ sync.rev = r.data.rev; sync.online = true; }
       else if(r.status === 409 && r.data?.state){ applyRemote(r.data, false); }
-      else if(!r.ok){ sync.online = false; updateSyncBadge(); }
+      else if(r.status === 401){ showAuthGate(); }
+      else { sync.online = false; }
       if(had && !sync.suppress){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(_){} }
-    }catch(_){ sync.online = false; updateSyncBadge(); }
-    finally{ sync.pushing = false; }
+    }catch(_){ sync.online = false; }
+    finally{ sync.pushing = false; updateSyncBadge(); }
   }
   function schedulePush(){
-    if(!sync.online) return;
+    if(!sync.authed || sync.role === 'readonly') return;
     clearTimeout(sync.pushTimer);
     sync.pushTimer = setTimeout(pushState, 350);
   }
   async function pollState(){
-    if(!sync.online || document.hidden) return;
+    if(!sync.authed || document.hidden) return;
     try{
-      const r = await apiFetch('/api/state?key=' + encodeURIComponent(sync.key));
+      const r = await apiFetch('/api/state');
       if(r.ok && r.data?.state && Number(r.data.rev) > sync.rev) applyRemote(r.data, true);
-      else if(r.status === 404){ // البُعد عن الخادم: نعيد إنشاء مساحة العمل من البيانات الحالية
-        await pushState();
-      }
-    }catch(_){}
+      else if(r.status === 401){ showAuthGate('انتهت الجلسة، سجّل الدخول مجدداً'); }
+      else if(r.status === 404){ showAuthGate('متجر غير متاح'); }
+      sync.online = r.ok;
+      updateSyncBadge();
+    }catch(_){ sync.online = false; updateSyncBadge(); }
   }
   function updateSyncBadge(){
     const el = document.getElementById('syncBadge');
-    if(el){
-      el.textContent = sync.online
-        ? (state.lang === 'fr' ? 'Connecté · confirmation auto' : 'متصل · التأكيد يُحدّث تلقائياً')
-        : '';
-      el.hidden = !sync.online;
-    }
+    if(!el) return;
+    const role = sync.role === 'owner' ? (state.lang==='fr'?'propriétaire':'مالك')
+      : sync.role === 'staff' ? (state.lang==='fr'?'employé':'موظف')
+      : sync.role === 'readonly' ? (state.lang==='fr'?'lecture seule':'قراءة فقط') : '';
+    el.textContent = sync.online
+      ? (state.lang === 'fr' ? `Connecté${role?' · '+role:''} · synchro auto` : `متصل${role?' · '+role:''} · التأكيد يُحدّث تلقائياً`)
+      : (sync.authed ? (state.lang === 'fr' ? 'Hors ligne' : 'غير متصل') : '');
+    el.hidden = !sync.authed;
+  }
+  function showAuthGate(msg = '', mode = 'login'){
+    sync.authed = false; sync.online = false;
+    clearInterval(sync.timer);
+    document.querySelectorAll('.modal-wrap.open').forEach(m => closeModal(m.id));
+    document.getElementById('app').hidden = true;
+    document.getElementById('authGate').hidden = false;
+    const err = document.getElementById('authError');
+    if(msg){ err.textContent = msg; err.hidden = false; } else { err.hidden = true; }
+    setAuthMode(mode);
+  }
+  function setAuthMode(mode){
+    const reg = mode === 'register';
+    document.querySelectorAll('[data-authmode]').forEach(b => b.classList.toggle('active', b.dataset.authmode === mode));
+    document.getElementById('authTitle').textContent = reg ? 'أنشئ حساب متجرك' : 'ادخل إلى متجرك';
+    document.getElementById('authSub').textContent = reg
+      ? 'حساب دائم لك ولأعضائك، وبياناتك محفوظة على خادم آمن.'
+      : 'بياناتك محفوظة على خادم دائم، وتبقى معك من أي جهاز.';
+    document.getElementById('authSubmit').textContent = reg ? 'إنشاء الحساب والمتجر' : 'دخول';
+    document.getElementById('authShopField').hidden = !reg;
+    document.getElementById('authPassword').autocomplete = reg ? 'new-password' : 'current-password';
+    document.getElementById('authError').hidden = true;
+  }
+  async function submitAuth(e){
+    e.preventDefault();
+    const err = document.getElementById('authError');
+    err.hidden = true;
+    const mode = document.querySelector('[data-authmode].active')?.dataset.authmode || 'login';
+    const identifier = document.getElementById('authIdentifier').value.trim();
+    const password = document.getElementById('authPassword').value;
+    const shopName = document.getElementById('authShopName').value.trim();
+    const btn = document.getElementById('authSubmit');
+    btn.disabled = true;
+    try{
+      const r = await apiFetch(mode === 'register' ? '/api/auth/register' : '/api/auth/login', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ identifier, password, shopName })
+      });
+      if(!r.ok || !r.data?.ok) throw new Error(r.data?.error || 'تعذّر إتمام الطلب');
+      try{ localStorage.removeItem(KEY); }catch(_){}
+      sync.wsOverride = '';
+      document.getElementById('authPassword').value = '';
+      await initSync();
+    }catch(ex){
+      err.textContent = ex.message;
+      err.hidden = false;
+    }finally{ btn.disabled = false; }
   }
   async function initSync(){
     try{
-      const h = await apiFetch('/api/health');
-      if(!h.ok || !h.data?.ok) return;
-      sync.online = true;
-      const params = new URLSearchParams(location.search);
-      sync.key = params.get('key') || localStorage.getItem(SHOP_KEY_STORAGE) || randomKey();
-      if(!validShopKey(sync.key)) sync.key = randomKey();
-      localStorage.setItem(SHOP_KEY_STORAGE, sync.key);
-      sync.codKey = localStorage.getItem(COD_KEY_STORAGE) || randomKey();
-      if(!validShopKey(sync.codKey) || sync.codKey === sync.key) sync.codKey = randomKey();
-      localStorage.setItem(COD_KEY_STORAGE, sync.codKey);
-      const r = await apiFetch('/api/state?key=' + encodeURIComponent(sync.key));
-      if(r.ok && r.data?.state && Array.isArray(r.data.state.orders)){
-        applyRemote(r.data, false);
-        ensureTokens();
-      }else{
-        const had = ensureTokens();
-        if(had){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(_){} }
-        await pushState();
+      const me = await apiFetch('/api/auth/me');
+      if(!me.ok || !me.data?.ok){ showAuthGate(); return; }
+      sync.authed = true; sync.online = true;
+      sync.user = me.data.user;
+      sync.workspaces = me.data.workspaces || [];
+      if(sync.wsOverride){
+        const match = sync.workspaces.find(w => w.id === sync.wsOverride);
+        if(!match) sync.wsOverride = '';
       }
+      const r = await apiFetch('/api/state');
+      if(!r.ok || !r.data?.state){ showAuthGate('تعذّر تحميل بيانات المتجر'); return; }
+      document.getElementById('authGate').hidden = true;
+      document.getElementById('app').hidden = false;
+      applyRemote(r.data, false);
       sync.timer = setInterval(pollState, 6000);
       document.addEventListener('visibilitychange', () => { if(!document.hidden) pollState(); });
       updateSyncBadge();
-    }catch(_){ sync.online = false; }
+      render();
+      maybeLock().then(() => maybeShowTour());
+    }catch(_){ sync.online = false; showAuthGate('تعذّر الاتصال بالخادم'); }
   }
-  function validShopKey(k){ return /^[A-Za-z0-9_-]{12,64}$/.test(k); }
 
   function load(){
     try{
@@ -1077,6 +1190,7 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
   }
   function save(){
     if(!sync.suppress){
+      if(sync.authed && sync.role === 'readonly'){ toast('دورك للقراءة فقط: لا يمكن تعديل البيانات'); return; }
       try{ localStorage.setItem(KEY, JSON.stringify(state)); }
       catch(e){ toast('تعذّر الحفظ في المتصفح، صدّر نسخة احتياطية من الإعدادات'); }
       schedulePush();
@@ -1444,7 +1558,7 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
     const col = (key,title,list,icon) => `
       <div class="queue-col"><div class="queue-head"><h3><svg class="ic"><use href="#i-${icon}"/></svg>${title}</h3><span class="queue-count num">${list.length}</span></div>
       <div class="queue-list">${list.length ? list.map(o=>queueCard(o,key)).join('') : `<p class="muted" style="text-align:center;padding:22px 0">${state.lang==='fr'?'Rien ici':'فارغ'}</p>`}</div></div>`;
-    return `<div class="note" style="margin:0 0 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">${sync.online
+    return `<div class="note" style="margin:0 0 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">${sync.authed
       ? (state.lang==='fr'
         ? 'Envoyez le message au client : il confirme en un clic depuis son téléphone, et le colis passe <strong>automatiquement</strong> dans « Confirmées ».'
         : 'أرسل رسالة التأكيد للزبون: يضغط «أكّد طلبي» من موبايله، والطلب ينتقل <strong>تلقائياً</strong> إلى «مؤكّد · جاهز للإرسال» بلا متابعة منك.')
@@ -1536,18 +1650,18 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
           ${s.shopPinHash ? `<button class="btn btn-ghost btn-sm" id="btnClearPin" type="button">${state.lang==='fr'?'Retirer le code PIN':'إزالة رمز PIN'}</button>` : ''}
         </div>
         <div class="note" style="margin-top:12px">${state.lang==='fr'
-          ? `Stockage serveur : ${sync.online ? 'connecté (synchro automatique, copies de sécurité chaque jour sur le serveur)' : 'mode local — vos données restent dans ce navigateur'}`
+          ? `Stockage serveur : ${sync.online ? 'connecté (synchronisation automatique). Téléchargez aussi une copie JSON avec « Exporter ».' : 'hors ligne — vos données restent dans ce navigateur'}`
           : sync.online
-            ? 'التخزين على الخادم: متصل (مزامنة تلقائية + نسخ احتياطي يومي على الخادم). نزّل نسخة JSON من زر «تصدير نسخة» واحتفظ بها عندك أيضاً.'
-            : 'التخزين: الوضع المحلي — بياناتك في هذا المتصفح فقط. للنسخ الاحتياطي على الخادم افتح التطبيق من رابط الخادم الدائم.'}</div>
-        ${sync.online ? `<div class="note" style="margin-top:12px">${state.lang==='fr'
+            ? 'التخزين على الخادم: متصل (مزامنة تلقائية). نزّل نسخة JSON من زر «تصدير نسخة» واحتفظ بها عندك أيضاً.'
+            : 'غير متصل بالخادم حالياً. التعديلات تبقى في هذا المتصفح حتى يعود الاتصال.'}</div>
+        ${sync.authed && sync.publicKey ? `<div class="note" style="margin-top:12px">${state.lang==='fr'
           ? 'Lien à mettre dans vos publications / stories :<br><span dir="ltr" style="word-break:break-all">'
           : 'الرابط الذي تضعه في المنشورات والقصص (الطلب يدخل الحارس مباشرة):<br><span dir="ltr" style="word-break:break-all">'}${esc(codOrderLink())}</span>
           <div style="margin-top:8px"><button class="btn btn-soft btn-sm" id="btnCopyCodLink">${state.lang==='fr'?'Copier le lien':'نسخ رابط صفحة الطلب'}</button>
           <a class="btn btn-ghost btn-sm" href="${esc(codOrderLink())}" target="_blank" rel="noopener">${state.lang==='fr'?'Aperçu':'معاينة الصفحة'}</a></div></div>`
           : `<div class="note" style="margin-top:12px">${state.lang==='fr'
-            ? 'La page de commande publique fonctionne quand l’app est ouverte via le serveur (voir README). En mode local, ce lien n’est pas actif.'
-            : 'صفحة الطلب العامة تعمل عندما تُفتح التطبيق عبر الخادم (انظر README). في الوضع المحلي هذا الرابط غير فعّال.'}</div>`}
+            ? 'La page de commande publique est créée avec votre compte sur le serveur.'
+            : 'رابط صفحة الطلب العامة يُنشأ مع حسابك على الخادم بعد تسجيل الدخول.'}</div>`}
         <div class="section-head" style="margin:18px 0 8px"><h2 style="font-size:13.5px">${state.lang==='fr'?'Coût d’un refus':'تكلفة الطرد المرتجع'}</h2></div>
         <div class="form-grid" style="gap:12px">
           <label class="field"><span>${state.lang==='fr'?'Nord (DA)':'الشمال (دج)'}</span><input id="setNorth" type="number" value="${s.northReturnCost}" /></label>
@@ -2603,6 +2717,102 @@ Qté: 1
     openModal('botModal');
   }
 
+  /* ---------- الحساب: المتاجر، الأعضاء، سجل العمليات، التصدير والحذف ---------- */
+  async function openAccount(){
+    openModal('accountModal');
+    document.getElementById('accWho').textContent = sync.user ? (sync.user.email || sync.user.phone || '') : '';
+    const body = document.getElementById('accBody');
+    body.innerHTML = '<p class="muted">جارٍ تحميل بيانات الحساب...</p>';
+    try{
+      const [wsR, memR, logR] = await Promise.all([
+        apiFetch('/api/workspaces'),
+        sync.role === 'owner' ? apiFetch(`/api/workspaces/${sync.workspaceId}/members`) : Promise.resolve(null),
+        sync.role === 'owner' ? apiFetch('/api/audit') : Promise.resolve(null)
+      ]);
+      if(!wsR.ok) throw new Error('تعذّر تحميل المتاجر');
+      sync.workspaces = wsR.data.workspaces || [];
+      const rows = sync.workspaces.map(w => `<div class="acc-row"><span><strong>${esc(w.name)}</strong> · ${w.role === 'owner' ? 'مالك' : w.role === 'staff' ? 'موظف' : 'قراءة فقط'}${w.id === sync.workspaceId ? ' · <b>الحالي</b>' : ''}</span>${w.id !== sync.workspaceId ? `<button class="btn btn-soft btn-sm" data-switch-ws="${w.id}">التبديل</button>` : ''}</div>`).join('');
+      const membersBlock = memR?.ok ? `<div class="acc-block"><h3>أعضاء المتجر الحالي</h3>
+        ${(memR.data.members || []).map(m => `<div class="acc-row"><span>${esc(m.email || m.phone_norm || m.id)} · ${m.role === 'owner' ? 'مالك' : m.role === 'staff' ? 'موظف' : 'قراءة فقط'}</span>${m.role !== 'owner' ? `<button class="btn btn-ghost btn-sm" data-remove-member="${m.id}">إزالة</button>` : ''}</div>`).join('')}
+        <form id="accAddMember" class="acc-inline">
+          <input id="accMemberId" required placeholder="بريد العضو أو هاتفه (مسجّل مسبقاً)" />
+          <select id="accMemberRole"><option value="staff">موظف (تعديل)</option><option value="readonly">قراءة فقط</option><option value="owner">مالك</option></select>
+          <button class="btn btn-soft btn-sm" type="submit">إضافة</button>
+        </form></div>` : '';
+      const logsBlock = logR?.ok ? `<div class="acc-block"><h3>سجل العمليات (آخر 20)</h3><div class="acc-logs">
+        ${(logR.data.logs || []).slice(0,20).map(l => `<div>${esc(String(l.created_at || '').slice(0,19).replace('T',' '))} · ${esc(l.action)}${l.target_id ? ' · ' + esc(l.target_id) : ''}</div>`).join('') || '<p class="muted">لا توجد عمليات بعد</p>'}
+      </div></div>` : '';
+      body.innerHTML = `
+        <div class="acc-block"><h3>متاجرك</h3>${rows}
+          <form id="accCreateWs" class="acc-inline"><input id="accWsName" required placeholder="اسم متجر جديد" /><button class="btn btn-soft btn-sm" type="submit">إنشاء متجر</button></form>
+        </div>
+        ${membersBlock}${logsBlock}
+        <div class="acc-block"><h3>بياناتك وصلاحياتك</h3>
+          <div class="acc-inline">
+            <button class="btn btn-soft btn-sm" id="btnAccExport">تصدير كل بياناتي (JSON)</button>
+            <button class="btn btn-ghost btn-sm" id="btnAccLogout">تسجيل الخروج</button>
+          </div>
+          <form id="accDeleteForm" class="acc-inline" style="margin-top:14px">
+            <input id="accDelPass" type="password" required placeholder="كلمة المرور لتأكيد حذف الحساب" />
+            <button class="btn btn-ghost btn-sm" type="submit" style="color:var(--bad,#B03A2E)">حذف الحساب وكل بياناته</button>
+          </form>
+        </div>`;
+      bindAccountEvents();
+    }catch(err){
+      body.innerHTML = `<p class="auth-error">${esc(err.message)}</p>`;
+    }
+  }
+  function bindAccountEvents(){
+    document.querySelectorAll('[data-switch-ws]').forEach(b => b.addEventListener('click', () => {
+      sync.wsOverride = b.dataset.switchWs;
+      closeModal('accountModal');
+      initSync();
+      toast('تم التبديل إلى المتجر');
+    }));
+    $('#accCreateWs')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const r = await apiFetch('/api/workspaces', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name: $('#accWsName').value.trim() }) });
+      if(!r.ok) return toast(r.data?.error || 'تعذّر إنشاء المتجر');
+      sync.wsOverride = r.data.workspace.id;
+      closeModal('accountModal');
+      await initSync();
+      toast('تم إنشاء المتجر');
+    });
+    $('#accAddMember')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const r = await apiFetch(`/api/workspaces/${sync.workspaceId}/members`, { method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ identifier: $('#accMemberId').value.trim(), role: $('#accMemberRole').value }) });
+      if(!r.ok) return toast(r.data?.error || 'تعذّر إضافة العضو');
+      toast('تمت إضافة العضو'); openAccount();
+    });
+    document.querySelectorAll('[data-remove-member]').forEach(b => b.addEventListener('click', async () => {
+      if(!confirm('إزالة هذا العضو من المتجر؟')) return;
+      const r = await apiFetch(`/api/workspaces/${sync.workspaceId}/members`, { method:'DELETE', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ userId: b.dataset.removeMember }) });
+      if(!r.ok) return toast(r.data?.error || 'تعذّرت الإزالة');
+      toast('تمت الإزالة'); openAccount();
+    }));
+    $('#btnAccExport')?.addEventListener('click', async () => {
+      const r = await apiFetch('/api/account/export');
+      if(!r.ok) return toast('تعذّر التصدير');
+      download(`حارس-الطلبات-حسابي-${isoDay(new Date())}.json`, JSON.stringify(r.data, null, 2), 'application/json');
+      toast('تم تنزيل نسخة حسابك');
+    });
+    $('#btnAccLogout')?.addEventListener('click', async () => {
+      await apiFetch('/api/auth/logout', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' }).catch(()=>{});
+      try{ localStorage.removeItem(KEY); }catch(_){}
+      sync.wsOverride = '';
+      showAuthGate();
+    });
+    $('#accDeleteForm')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      if(!confirm('سيُحذف حسابك وكل متاجرك وطلباتك نهائياً. متابعة؟')) return;
+      const r = await apiFetch('/api/account/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ password: $('#accDelPass').value }) });
+      if(!r.ok) return toast(r.data?.error || 'تعذّر الحذف');
+      try{ localStorage.removeItem(KEY); }catch(_){}
+      showAuthGate('تم حذف الحساب وكل بياناته نهائياً');
+    });
+  }
+
   /* ---------- التهيئة العامة ---------- */
   document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => {
     ui.view = b.dataset.view; render(); document.body.classList.remove('nav-open');
@@ -2626,6 +2836,10 @@ Qté: 1
       e.preventDefault(); openOrderModal();
     }
   });
+
+  document.getElementById('authForm').addEventListener('submit', submitAuth);
+  document.querySelectorAll('[data-authmode]').forEach(b => b.addEventListener('click', () => setAuthMode(b.dataset.authmode)));
+  document.getElementById('btnAccount').addEventListener('click', openAccount);
 
   document.getElementById('btnPasteSample').addEventListener('click', () => {
     document.getElementById('pasteInput').value = PASTE_SAMPLE;
@@ -2660,12 +2874,7 @@ Qté: 1
   });
 
   if(!state.lang) state.lang = 'ar';
-  save();
-  maybeLock().then(() => {
-    render();
-    initSync();
-    maybeShowTour();
-  });
+  initSync();
 })();
 
 </script>
