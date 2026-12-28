@@ -1072,7 +1072,8 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
         }
       }
     }catch(e){}
-    return { settings: structuredClone(DEFAULT_SETTINGS), orders: makeDemoOrders(), demo:true };
+    // لا بيانات تجريبية تلقائياً في النسخة الإنتاجية؛ التحميل التجريبي يبقى اختيارياً صريحاً من الإعدادات
+    return { settings: structuredClone(DEFAULT_SETTINGS), orders: [], demo:false };
   }
   function save(){
     if(!sync.suppress){
@@ -1845,10 +1846,17 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
       f.elements.phone.focus(); return;
     }
     const existing = ui.editingId ? state.orders.find(x=>x.id===ui.editingId) : null;
+    // نحتفظ بكل الحقول غير المعدّلة (خصوصاً confirmToken وconfirmDecision وconfirmAt)
+    // حتى لا يكسر تعديل الطلب رابط تأكيد الزبون المرسول له.
+    const base = existing ? { ...existing } : {
+      id: 'o'+Date.now(),
+      code: nextCode(),
+      createdAt: new Date().toISOString(),
+      confirmedAt: null,
+      returnedReason: null
+    };
     const o = {
-      id: existing ? existing.id : 'o'+Date.now(),
-      code: existing ? existing.code : nextCode(),
-      createdAt: existing ? existing.createdAt : new Date().toISOString(),
+      ...base,
       customer: data.customer.trim(),
       phone: data.phone.trim(),
       wilaya: data.wilaya, commune: data.commune.trim(),
@@ -2151,15 +2159,28 @@ Qté: 1
   }
   function renderPastePreview(){
     const blocks = splitPasteBlocks(document.getElementById('pasteInput').value);
-    const existing = new Set(state.orders.map(o => normText(o.phone)+'|'+normText(o.product)));
+    const existing = new Set();
+    state.orders.forEach(o => {
+      if(o.phone) existing.add(normText(o.phone)+'|'+normText(o.product));
+      if(o.phone && o.customer) existing.add(normText(o.phone)+'|'+normText(o.customer));
+    });
+    const seen = new Set();
     pasteRows = blocks.map(b => {
       const o = parseOrderBlock(b);
-      o.dup = !!(o.phone && existing.has(normText(o.phone)+'|'+normText(o.product)));
+      const kProd = o.phone ? normText(o.phone)+'|'+normText(o.product) : '';
+      const kCus = (o.phone && o.customer) ? normText(o.phone)+'|'+normText(o.customer) : '';
+      o.dup = !!(o.phone && (existing.has(kProd) || existing.has(kCus) || seen.has(kProd) || seen.has(kCus)));
+      if(o.phone){ seen.add(kProd); seen.add(kCus); }
+      o.missingWilaya = !o.wilaya;
       o.include = !o.dup;
       return o;
     });
+    const dupCount = pasteRows.filter(o => o.dup).length;
+    const noWilayaCount = pasteRows.filter(o => o.missingWilaya).length;
     document.getElementById('pasteHint').textContent = pasteRows.length
       ? `تم استخراج ${pasteRows.length} طلباً — راجع الحقول قبل الإضافة`
+        + (dupCount ? ` · ${dupCount} مكرر` : '')
+        + (noWilayaCount ? ` · تنبيه: ${noWilayaCount} بلا ولاية (ستُسجَّل «الجزائر» إن لم تعدّلها)` : '')
       : 'الصق رسالة واحدة على الأقل';
     const box = document.getElementById('pasteResults');
     if(!pasteRows.length){ box.innerHTML=''; return; }
@@ -2173,7 +2194,7 @@ Qté: 1
           <td><input class="p-prd" data-i="${i}" value="${esc(o.product)}" placeholder="المنتج" /></td>
           <td style="width:62px"><input class="p-qty" data-i="${i}" type="number" min="1" value="${o.qty}" /></td>
           <td style="width:92px"><input class="p-pri" data-i="${i}" type="number" min="0" value="${o.unitPrice}" /></td>
-          <td><select class="p-wil" data-i="${i}"><option value="">—</option>${WILAYA_NAMES.map(w=>`<option value="${w}" ${o.wilaya===w?'selected':''}>${w}</option>`).join('')}</select></td>
+          <td><select class="p-wil" data-i="${i}" ${o.missingWilaya ? 'style="border-color:var(--bad)" title="الولاية ناقصة — افتراضي: الجزائر"' : ''}><option value="">— (افتراضي: الجزائر)</option>${WILAYA_NAMES.map(w=>`<option value="${w}" ${o.wilaya===w?'selected':''}>${w}</option>`).join('')}</select></td>
           <td><input class="p-com" data-i="${i}" value="${esc(o.commune)}" placeholder="البلدية" /></td>
         </tr>`).join('')}</tbody></table></div>
       <div class="paste-actions">

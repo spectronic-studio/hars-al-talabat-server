@@ -62,9 +62,20 @@ function persist() {
 }
 
 /* حماية من الإغراق: حد طلبات للنقاط العامة (طلب COD وتأكيد الزبون) لكل IP */
+/* لا نثق بأول قيمة في X-Forwarded-For لأنها قابلة للتزوير من العميل:
+   Cloudflare يضع CF-Connecting-IP، وRender يلحق عنوان العميل بآخر X-Forwarded-For. */
+function clientIp(req) {
+  const cf = String(req.headers['cf-connecting-ip'] || '').trim();
+  if (cf) return cf;
+  const real = String(req.headers['x-real-ip'] || '').trim();
+  if (real) return real;
+  const hops = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (hops.length) return hops[hops.length - 1];
+  return String(req.socket?.remoteAddress || 'unknown').replace(/^::ffff:/, '');
+}
 const rateHits = new Map();
 function rateLimited(req, max = 12, windowMs = 60000) {
-  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim() || 'unknown';
+  const ip = clientIp(req);
   const now = Date.now();
   const arr = (rateHits.get(ip) || []).filter(t => now - t < windowMs);
   if (arr.length >= max) { rateHits.set(ip, arr); return true; }
@@ -74,12 +85,22 @@ function rateLimited(req, max = 12, windowMs = 60000) {
   return false;
 }
 
+/* سياسة أمان محتوى متوافقة مع الحزمة المفردة (inline bundle)؛ تمنع تحميل سكربتات/أنماط خارجية والتضمين */
+const CSP = "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const SEC_HEADERS = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy': CSP
+};
+
 function json(res, code, obj, extra = {}) {
   const body = JSON.stringify(obj);
   res.writeHead(code, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
+    ...SEC_HEADERS,
     ...extra
   });
   res.end(body);
@@ -87,9 +108,7 @@ function json(res, code, obj, extra = {}) {
 function html(res, code, body) {
   res.writeHead(code, {
     'Content-Type': 'text/html; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer'
+    ...SEC_HEADERS
   });
   res.end(body);
 }
@@ -396,7 +415,10 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const p = url.pathname;
 
-    if (req.method === 'GET' && p === '/api/health') return json(res, 200, { ok: true, service: 'hars-al-talabat' });
+    if ((req.method === 'GET' || req.method === 'HEAD') && p === '/api/health') {
+      if (req.method === 'HEAD') { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', ...SEC_HEADERS }); return res.end(); }
+      return json(res, 200, { ok: true, service: 'hars-al-talabat' });
+    }
 
     if (req.method === 'GET' && p === '/api/state') {
       const key = url.searchParams.get('key');
@@ -506,9 +528,10 @@ const server = http.createServer(async (req, res) => {
     const cp = p.match(/^\/c\/([a-f0-9]{24,64})$/i);
     if (req.method === 'GET' && cp) return html(res, 200, confirmPage(cp[1].toLowerCase()));
 
-    if (req.method === 'GET' && (p === '/' || p === '/index.html' || p === '/app.html')) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && (p === '/' || p === '/index.html' || p === '/app.html')) {
       if (!fs.existsSync(APP_FILE)) return html(res, 500, '<h1>App bundle missing — run node build.js</h1>');
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...SEC_HEADERS });
+      if (req.method === 'HEAD') return res.end();
       fs.createReadStream(APP_FILE).pipe(res);
       return;
     }
