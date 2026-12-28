@@ -105,7 +105,7 @@ function nextOrderCode(orders){
 }
 
 /* صفحة طلب COD العامة — الزبون يملؤها، والطلب يدخل لوحة الحارس مباشرة */
-function orderPage(key, src) {
+function orderPage(key, src, publicKey) {
   const ws = store.workspaces[key];
   const s = ws?.state?.settings || {};
   const isFr = s.lang === 'fr';
@@ -195,7 +195,7 @@ h1{font-size:21px;margin:0 0 6px;color:#4A3726}.sub{margin:0 0 18px;color:#7A6E6
 <select id="fees" hidden>${feeOptions}</select>
 <script>
 (function(){
-  var KEY = ${JSON.stringify(key)};
+  var KEY = ${JSON.stringify(publicKey || key)};
   var SRC = ${JSON.stringify(String(src || '').slice(0, 80))};
   var PRICE = ${price};
   var fees = {};
@@ -379,21 +379,27 @@ const server = http.createServer(async (req, res) => {
       if (ws && Number.isFinite(body.baseRev) && body.baseRev < ws.rev)
         return json(res, 409, { ok: false, error: 'conflict', rev: ws.rev, state: ws.state });
       const rev = (ws ? ws.rev : 0) + 1;
-      store.workspaces[body.key] = { rev, updatedAt: Date.now(), state: body.state };
+      const codKey = (typeof body.codKey === 'string' && validKey(body.codKey) && body.codKey !== body.key) ? body.codKey : (ws?.codKey || null);
+      store.workspaces[body.key] = { rev, updatedAt: Date.now(), state: body.state, codKey };
       await persist();
       return json(res, 200, { ok: true, rev });
     }
 
     const op = p.match(/^\/o\/([A-Za-z0-9_-]{12,64})$/);
     if (req.method === 'GET' && op) {
-      if (!store.workspaces[op[1]]) return html(res, 404, '<h1>404</h1>');
-      return html(res, 200, orderPage(op[1], url.searchParams.get('src') || ''));
+      // المفتاح العام (للزبائن) أو الخاص (توافق خلفي) — كلاهما يفتح صفحة الطلب فقط،
+      // لكن قراءة البيانات /api/state تقبل المفتاح الخاص وحده.
+      const byCod = Object.entries(store.workspaces).find(([, w]) => w.codKey === op[1]);
+      const privKey = store.workspaces[op[1]] ? op[1] : (byCod ? byCod[0] : null);
+      if (!privKey) return html(res, 404, '<h1>404</h1>');
+      return html(res, 200, orderPage(privKey, url.searchParams.get('src') || '', op[1]));
     }
 
     if (req.method === 'POST' && p === '/api/public-order') {
       const body = await readBody(req, 8192);
       if (!validKey(body.key)) return json(res, 400, { ok: false, error: 'invalid key' });
-      const ws = store.workspaces[body.key];
+      const byCodEntry = Object.entries(store.workspaces).find(([, w]) => w.codKey === body.key);
+      const ws = store.workspaces[body.key] || (byCodEntry ? byCodEntry[1] : null);
       if (!ws) return json(res, 404, { ok: false, error: 'not found' });
       const customer = String(body.customer || '').trim().slice(0, 80);
       const commune = String(body.commune || '').trim().slice(0, 80);
