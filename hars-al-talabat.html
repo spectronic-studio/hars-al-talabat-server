@@ -671,6 +671,19 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
     </div>
   </div>
 
+  <!-- قفل المتجر PIN -->
+  <div class="modal-wrap" id="lockModal" aria-hidden="true">
+    <div class="modal modal-sm" role="dialog" aria-modal="true">
+      <div class="modal-head"><div><h2>متجرك مقفل</h2><p class="muted">أدخل رمز PIN متجرك للمتابعة</p></div></div>
+      <div class="modal-body">
+        <label class="field field-full"><span>رمز PIN</span><input id="lockPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••" /></label>
+        <p id="lockErr" class="muted" style="color:var(--bad);margin:8px 0 0" hidden>الرمز غير صحيح، أعد المحاولة.</p>
+        <button class="btn btn-primary btn-block" id="btnUnlock" style="margin-top:14px">فتح المتجر</button>
+        <button class="btn btn-ghost btn-block" id="btnLockReset" style="margin-top:8px">نسيت الرمز؟ إعادة ضبط القفل على هذا الجهاز</button>
+      </div>
+    </div>
+  </div>
+
   <!-- جولة أول دخول + مساعد الشرح -->
   <div class="modal-wrap" id="tourModal" aria-hidden="true">
     <div class="modal modal-sm" role="dialog" aria-modal="true">
@@ -895,7 +908,8 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
     defaultCarrier: 'yalidine',
     codProduct: '',
     codUnitPrice: 0,
-    codNote: ''
+    codNote: '',
+    shopPinHash: ''
   };
 
   /* ---------- الحالة ---------- */
@@ -1517,7 +1531,14 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
           <label class="field field-full"><span>${state.lang==='fr'?'Article vedette':'المنتج المعروض في صفحة الطلب'}</span><input id="setCodProduct" value="${esc(s.codProduct || '')}" placeholder="${state.lang==='fr'?'Ex. : Robe d’été':'مثال: فستان صيفي'}" /></label>
           <label class="field"><span>${state.lang==='fr'?'Prix (DA)':'السعر (دج)'}</span><input id="setCodPrice" type="number" value="${s.codUnitPrice || 0}" /></label>
           <label class="field"><span>${state.lang==='fr'?'Remarque':'ملاحظة تظهر للزبون'}</span><input id="setCodNote" value="${esc(s.codNote || '')}" placeholder="${state.lang==='fr'?'Paiement à la livraison':'الدفع عند الاستلام'}" /></label>
+          <label class="field field-full"><span>${state.lang==='fr'?'Code PIN du magasin (appareil)':'رمز PIN المتجر (لهذا الجهاز)'}</span><input id="setShopPin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${s.shopPinHash ? (state.lang==='fr'?'•••• (inchangé si vide)':'•••• (اتركه فارغاً للإبقاء)') : (state.lang==='fr'?'4 chiffres ou plus':'4 أرقام فأكثر')}" /></label>
+          ${s.shopPinHash ? `<button class="btn btn-ghost btn-sm" id="btnClearPin" type="button">${state.lang==='fr'?'Retirer le code PIN':'إزالة رمز PIN'}</button>` : ''}
         </div>
+        <div class="note" style="margin-top:12px">${state.lang==='fr'
+          ? `Stockage serveur : ${sync.online ? 'connecté (synchro automatique, copies de sécurité chaque jour sur le serveur)' : 'mode local — vos données restent dans ce navigateur'}`
+          : sync.online
+            ? 'التخزين على الخادم: متصل (مزامنة تلقائية + نسخ احتياطي يومي على الخادم). نزّل نسخة JSON من زر «تصدير نسخة» واحتفظ بها عندك أيضاً.'
+            : 'التخزين: الوضع المحلي — بياناتك في هذا المتصفح فقط. للنسخ الاحتياطي على الخادم افتح التطبيق من رابط الخادم الدائم.'}</div>
         ${sync.online ? `<div class="note" style="margin-top:12px">${state.lang==='fr'
           ? 'Lien à mettre dans vos publications / stories :<br><span dir="ltr" style="word-break:break-all">'
           : 'الرابط الذي تضعه في المنشورات والقصص (الطلب يدخل الحارس مباشرة):<br><span dir="ltr" style="word-break:break-all">'}${esc(codOrderLink())}</span>
@@ -1729,6 +1750,20 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
             <li>${state.lang==='fr'?'Pas de facturation ni de ERP complexe':'لا فوترة ولا نظام ERP معقّد'}</li>
             <li>${state.lang==='fr'?'Pas de prise en charge des frais transporteurs':'لا يتحمّل أجرة الناقل عنك'}</li>
           </ul></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><div class="card-title"><svg class="ic"><use href="#i-shield"/></svg>${state.lang==='fr'?'Notre engagement, sans promesse impossible':'التزامنا معك — بلا وعود مستحيلة'}</div></div>
+        <ul style="margin:0;padding-inline-start:18px;line-height:2;font-size:14px">
+          <li>${state.lang==='fr'?'Essai sur vos vraies commandes : activez la confirmation sur 20 commandes réelles avant de payer':'<strong>جرّب على طلباتك الحقيقية أولاً:</strong> فعّل التأكيد على 20 طلباً حقيقياً وشوف بعينيك قبل أي دفع'}</li>
+          <li>${state.lang==='fr'?'Annulation à tout moment, sans engagement ni pénalité':'<strong>إلغاء في أي وقت</strong> بضغطة واحدة من الإعدادات، بلا عقد ولا غرامة'}</li>
+          <li>${state.lang==='fr'?'Installation faite pour vous : boutique, page COD et transporteur configurés avec vous':'<strong>نفعّل لك كل شيء معك:</strong> المتجر وصفحة الطلب والناقل تُضبط في مكالمة واحدة قصيرة، ما تحتاجش تفهم التقنية'}</li>
+          <li>${state.lang==='fr'?'0 % de commission, prix fixe en dinars':'<strong>سعر ثابت بالدينار، 0% عمولة</strong> على طلباتك مهما كثرت'}</li>
+          <li>${state.lang==='fr'?'Vos données vous appartiennent : export JSON complet à tout moment':'<strong>بياناتك ملكك:</strong> نسخة JSON كاملة في أي وقت بضغطة، وتنتقل معك حتى لو تركتنا'}</li>
+          <li>${state.lang==='fr'?'Chaque magasin est isolé : clé privée propre, lien client séparé, sauvegarde quotidienne serveur':'<strong>متجرك معزول تماماً:</strong> مفتاح خاص بك، رابط زبائن منفصل لا يقرأ بياناتك، ونسخ احتياطي يومي على الخادم'}</li>
+        </ul>
+        <div class="note" style="margin-top:10px">${state.lang==='fr'
+          ? 'Ce que nous ne promettons pas : un taux de refus nul ni des ventes garanties — cela dépend du client, du produit et du transporteur. Nous réduisons ce qui dépend de vous : les commandes non confirmées et les erreurs de saisie.'
+          : 'ما لا نعد به بصدق: رفض صفري أو مبيعات مضمونة — فهذا يعتمد على الزبون والمنتج والناقل. نحن نعالج ما بيدك: الطلبات غير المؤكدة وأخطاء الإدخال، ونريك أثره بالدينار في تقريرك الأسبوعي.'}</div>
       </div>
       <div class="card" style="margin-top:16px"><div class="form-grid" style="align-items:end">
         <label class="field"><span>${state.lang==='fr'?'Prix mensuel affiché (DA)':'السعر الشهري المعروض (دج)'}</span>
@@ -2291,7 +2326,7 @@ Qté: 1
     }));
 
     const btnSet = $('#btnSaveSettings');
-    if(btnSet) btnSet.addEventListener('click', () => {
+    if(btnSet) btnSet.addEventListener('click', async () => {
       const s = state.settings;
       s.shopName = $('#setShopName').value.trim() || 'متجري';
       s.shopPhone = $('#setShopPhone').value.trim();
@@ -2303,9 +2338,22 @@ Qté: 1
       if($('#setCodProduct')) s.codProduct = $('#setCodProduct').value.trim();
       if($('#setCodPrice')) s.codUnitPrice = Math.max(0,Number($('#setCodPrice').value)||0);
       if($('#setCodNote')) s.codNote = $('#setCodNote').value.trim();
+      const pinVal = $('#setShopPin')?.value.trim() || '';
+      if(pinVal){
+        if(pinVal.length < 4){ toast('رمز PIN قصير جداً (4 أرقام على الأقل)'); return; }
+        s.shopPinHash = await hashPin(pinVal);
+        try{ sessionStorage.setItem('og_unlocked','1'); }catch(_){}
+      }
       s.confirmAr = $('#setTplAr').value.trim() || DEFAULT_SETTINGS.confirmAr;
       s.confirmFr = $('#setTplFr').value.trim() || DEFAULT_SETTINGS.confirmFr;
       save(); render(); toast('تم حفظ الإعدادات');
+    });
+    const clearPin = $('#btnClearPin');
+    if(clearPin) clearPin.addEventListener('click', () => {
+      if(!confirm('إزالة رمز PIN من هذا المتجر؟')) return;
+      state.settings.shopPinHash = '';
+      try{ sessionStorage.removeItem('og_unlocked'); }catch(_){}
+      save(); render(); toast('أُزيل رمز PIN');
     });
     const copyCod = $('#btnCopyCodLink');
     if(copyCod) copyCod.addEventListener('click', async () => {
@@ -2364,6 +2412,55 @@ Qté: 1
     if(mr) mr.addEventListener('click', () => { const id=ui.confirmId; closeModal('confirmModal'); setStatus(id,'cancelled'); });
     const ps = $('#btnPrintSlip');
     if(ps) ps.addEventListener('click', () => window.print());
+  }
+
+  /* ---------- قفل المتجر PIN (حماية الجهاز المشترك) ---------- */
+  async function hashPin(pin){
+    const txt = 'og-pin:' + String(pin);
+    try{
+      if(globalThis.crypto?.subtle){
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+        return 's256:' + Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2,'0')).join('');
+      }
+    }catch(_){}
+    let h1 = 0x811c9dc5, h2 = 0x01000193;
+    for(let i=0;i<txt.length;i++){ h1 = Math.imul(h1 ^ txt.charCodeAt(i), 0x01000193) >>> 0; h2 = (h2 * 31 + txt.charCodeAt(i)) >>> 0; }
+    return 'fnv:' + h1.toString(16) + ':' + h2.toString(16);
+  }
+  function maybeLock(){
+    return new Promise(resolve => {
+      const expected = state.settings.shopPinHash || '';
+      let unlocked = false;
+      try{ unlocked = sessionStorage.getItem('og_unlocked') === '1'; }catch(_){}
+      if(!expected || unlocked) return resolve();
+      openModal('lockModal');
+      const inp = document.getElementById('lockPin');
+      const err = document.getElementById('lockErr');
+      setTimeout(() => inp?.focus(), 150);
+      const tryUnlock = async () => {
+        const h = await hashPin(inp.value.trim());
+        if(h === expected){
+          try{ sessionStorage.setItem('og_unlocked','1'); }catch(_){}
+          closeModal('lockModal');
+          inp.value = '';
+          resolve();
+        }else{
+          err.hidden = false;
+          inp.select();
+        }
+      };
+      document.getElementById('btnUnlock').onclick = tryUnlock;
+      inp.onkeydown = e => { if(e.key === 'Enter') tryUnlock(); };
+      document.getElementById('btnLockReset').onclick = () => {
+        if(!confirm('إعادة ضبط رمز PIN على هذا الجهاز؟ بيانات متجرك على الخادم تبقى كما هي، وفقط قفل الشاشة يُزال.')) return;
+        state.settings.shopPinHash = '';
+        try{ localStorage.setItem(KEY, JSON.stringify(state)); sessionStorage.removeItem('og_unlocked'); }catch(_){}
+        schedulePush();
+        closeModal('lockModal');
+        toast('أُعيد ضبط رمز PIN');
+        resolve();
+      };
+    });
   }
 
   /* ---------- جولة أول دخول + مساعد يشرح الأزرار ---------- */
@@ -2543,9 +2640,11 @@ Qté: 1
 
   if(!state.lang) state.lang = 'ar';
   save();
-  render();
-  initSync();
-  maybeShowTour();
+  maybeLock().then(() => {
+    render();
+    initSync();
+    maybeShowTour();
+  });
 })();
 
 </script>
