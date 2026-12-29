@@ -4,6 +4,63 @@ const { query } = require('./db/pool');
 const SESSION_COOKIE = 'og_session';
 const SESSION_TTL_MS = 7 * 24 * 3600 * 1000;
 
+// OWASP Password Storage Cheat Sheet: scrypt N=2^14, r=8, p=5 (ذاكرة ~16 MiB).
+// الهاش الجديد يحمل المعاملات داخل النص لضمان قابلية الترقية دون كسر الهاشات القديمة.
+const SCRYPT_PARAMS = { N: 16384, r: 8, p: 5 };
+const LEGACY_SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 };
+
+function scryptKey(password, salt, keyLen, params) {
+  const { N, r, p } = params;
+  return crypto.scryptSync(String(password), salt, keyLen, {
+    N, r, p,
+    maxmem: 128 * N * r + 1024 * 1024
+  });
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const key = scryptKey(password, salt, 64, SCRYPT_PARAMS);
+  return `scrypt$${SCRYPT_PARAMS.N}$${SCRYPT_PARAMS.r}$${SCRYPT_PARAMS.p}$${salt.toString('hex')}$${key.toString('hex')}`;
+}
+
+function parseStored(stored) {
+  const parts = String(stored || '').split('$');
+  if (parts[0] !== 'scrypt') return null;
+  // الصيغة القديمة: scrypt$salt$hash (N=16384, r=8, p=1)
+  if (parts.length === 3) {
+    return { ...LEGACY_SCRYPT_PARAMS, saltHex: parts[1], hashHex: parts[2], legacy: true };
+  }
+  // الصيغة الجديدة ذاتية الوصف: scrypt$N$r$p$salt$hash
+  if (parts.length === 6) {
+    const N = Number(parts[1]);
+    const r = Number(parts[2]);
+    const p = Number(parts[3]);
+    if (!Number.isInteger(N) || N < 16384 || N > 262144 || (N & (N - 1)) !== 0) return null;
+    if (!Number.isInteger(r) || r < 1 || r > 16) return null;
+    if (!Number.isInteger(p) || p < 1 || p > 16) return null;
+    if (128 * N * r * p > 512 * 1024 * 1024) return null;
+    return { N, r, p, saltHex: parts[4], hashHex: parts[5], legacy: false };
+  }
+  return null;
+}
+
+function verifyPassword(password, stored) {
+  try {
+    const parsed = parseStored(stored);
+    if (!parsed || !/^[a-f0-9]+$/i.test(parsed.saltHex) || !/^[a-f0-9]+$/i.test(parsed.hashHex)) return false;
+    const expected = Buffer.from(parsed.hashHex, 'hex');
+    if (expected.length < 16 || expected.length > 256) return false;
+    const actual = scryptKey(password, Buffer.from(parsed.saltHex, 'hex'), expected.length, parsed);
+    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+  } catch (_) { return false; }
+}
+
+function needsRehash(stored) {
+  const parsed = parseStored(stored);
+  if (!parsed || parsed.legacy) return true;
+  return parsed.N !== SCRYPT_PARAMS.N || parsed.r !== SCRYPT_PARAMS.r || parsed.p !== SCRYPT_PARAMS.p;
+}
+
 function normalizePhone(p) {
   let d = String(p || '').replace(/\D/g, '');
   if (d.startsWith('213')) d = d.slice(3);
@@ -16,21 +73,6 @@ function normalizeIdentifier(raw) {
   if (v.includes('@')) return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? { kind: 'email', value: v } : null;
   const ph = normalizePhone(v);
   return ph ? { kind: 'phone', value: ph } : null;
-}
-
-function hashPassword(password) {
-  const salt = crypto.randomBytes(16);
-  const key = crypto.scryptSync(String(password), salt, 64, { N: 16384, r: 8, p: 1 });
-  return `scrypt$${salt.toString('hex')}$${key.toString('hex')}`;
-}
-function verifyPassword(password, stored) {
-  try {
-    const [alg, saltHex, hashHex] = String(stored || '').split('$');
-    if (alg !== 'scrypt' || !saltHex || !hashHex) return false;
-    const expected = Buffer.from(hashHex, 'hex');
-    const actual = crypto.scryptSync(String(password), Buffer.from(saltHex, 'hex'), expected.length, { N: 16384, r: 8, p: 1 });
-    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
-  } catch (_) { return false; }
 }
 
 function hashToken(token) { return crypto.createHash('sha256').update(String(token)).digest('hex'); }
@@ -93,7 +135,7 @@ async function getWorkspaceForUser(userId, workspaceId) {
 }
 
 module.exports = {
-  SESSION_COOKIE, SESSION_TTL_MS, normalizePhone, normalizeIdentifier,
-  hashPassword, verifyPassword, hashToken, cookieValue,
+  SESSION_COOKIE, SESSION_TTL_MS, SCRYPT_PARAMS, normalizePhone, normalizeIdentifier,
+  hashPassword, verifyPassword, needsRehash, hashToken, cookieValue,
   createSession, getSession, revokeSession, revokeAllSessions, getWorkspaceForUser
 };

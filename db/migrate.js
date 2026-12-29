@@ -6,6 +6,20 @@ const { pool, query, withTx } = require('./pool');
 const VERSION = '2026-12-29-phase1-core';
 const SCHEMA_FILE = path.join(__dirname, 'schema.sql');
 
+// فحص للقراءة فقط عند إقلاع التطبيق: التطبيق لا يملك صلاحية تنفيذ DDL.
+// تطبيق المخطط يتم يدوياً بحساب المالك عبر `node db/migrate.js`.
+async function assertSchema() {
+  const s = String(process.env.PGSCHEMA || '').trim();
+  const reg = s ? `"${s}".schema_migrations` : 'schema_migrations';
+  const r = await query(`SELECT to_regclass('${reg}') IS NOT NULL AS ok`);
+  if (!r.rowCount || !r.rows[0].ok) {
+    throw new Error('مخطط قاعدة البيانات غير مطبّق؛ شغّل db/migrate.js بحساب مالك المخطط');
+  }
+  const v = await query('SELECT 1 FROM schema_migrations WHERE version = $1', [VERSION]);
+  if (!v.rowCount) throw new Error('إصدار مخطط قاعدة البيانات غير مطابق: ' + VERSION);
+  return true;
+}
+
 async function migrate() {
   const sch = String(process.env.PGSCHEMA || '').trim();
   if (sch) {
@@ -38,4 +52,4 @@ if (require.main === module) {
   })();
 }
 
-module.exports = { migrate };
+module.exports = { migrate, assertSchema, VERSION };

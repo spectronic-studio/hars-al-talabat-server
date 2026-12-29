@@ -94,10 +94,15 @@ async function handle(req, res, p, url) {
     if (!ident || loginThrottled(ident.value)) return mw.json(res, 401, { ok: false, error: 'بيانات الدخول غير صحيحة' });
     const col = ident.kind === 'email' ? 'lower(email) = $1' : 'phone_norm = $1';
     const u = await query(`SELECT * FROM users WHERE ${col} AND status='active'`, [ident.value]);
-    if (!u.rowCount || !auth.verifyPassword(body.password, u.rows[0].password_hash)) {
+    const storedHash = u.rowCount ? u.rows[0].password_hash : '';
+    if (!u.rowCount || !auth.verifyPassword(body.password, storedHash)) {
       noteFailedLogin(ident.value);
       await mw.audit(null, u.rowCount ? u.rows[0].id : null, 'auth.login_failed', req);
       return mw.json(res, 401, { ok: false, error: 'بيانات الدخول غير صحيحة' });
+    }
+    // ترقية صامتة للهاشات القديمة بعد التحقق الناجح من كلمة المرور
+    if (auth.needsRehash(storedHash)) {
+      await query('UPDATE users SET password_hash=$1 WHERE id=$2', [auth.hashPassword(body.password), u.rows[0].id]);
     }
     const ws = await auth.getWorkspaceForUser(u.rows[0].id, null);
     const link = ws ? await query('SELECT public_key FROM public_links WHERE workspace_id=$1 AND active=true ORDER BY created_at ASC LIMIT 1', [ws.id]) : { rows: [] };

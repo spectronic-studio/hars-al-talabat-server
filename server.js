@@ -28,7 +28,7 @@ const APP_CANDIDATES = [
 const APP_FILE = APP_CANDIDATES.find(p => fs.existsSync(p)) || APP_CANDIDATES[0];
 
 const mw = require('./middleware');
-const { migrate } = require('./db/migrate');
+const { assertSchema } = require('./db/migrate');
 const routes = {
   auth: require('./routes/auth'),
   workspace: require('./routes/workspace'),
@@ -79,9 +79,9 @@ const server = http.createServer(async (req, res) => {
     process.exit(1);
   }
   try {
-    await migrate();
+    await assertSchema();
   } catch (err) {
-    console.error('فشل تطبيق مخطط قاعدة البيانات:', err.message);
+    console.error('فحص مخطط قاعدة البيانات فشل:', err.message);
     process.exit(1);
   }
   server.listen(PORT, HOST, () => console.log(`حارس الطلبات (Postgres): http://${HOST}:${PORT}`));

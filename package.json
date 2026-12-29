@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "migrate": "node db/migrate.js",
+    "setup:app-role": "node db/setup-app-role.js",
     "backup": "node scripts/backup.js",
     "restore:check": "node scripts/restore-check.js",
     "test:phase1": "node ../tests/phase1-acceptance.js"

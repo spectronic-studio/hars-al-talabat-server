@@ -20,6 +20,12 @@ const pool = new Pool({
 });
 
 pool.on('error', err => console.error('pg idle error:', err.message));
+// ضبط search_path عند كل اتصال (يعمل على PostgreSQL المُدار وعلى محرك الاختبار المدمج)
+if (SCHEMA) {
+  pool.on('connect', client => {
+    client.query(`SET search_path TO "${SCHEMA}", public`).catch(err => console.error('search_path error:', err.message));
+  });
+}
 
 async function query(text, params) {
   return pool.query(text, params);
