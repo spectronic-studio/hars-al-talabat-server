@@ -48,12 +48,12 @@ function readBody(req, limit = 3 * 1024 * 1024) {
     const chunks = [];
     req.on('data', c => {
       n += c.length;
-      if (n > limit) { reject(new Error('too large')); req.destroy(); return; }
+      if (n > limit) { reject(Object.assign(new Error('too large'), { status: 413 })); req.destroy(); return; }
       chunks.push(c);
     });
     req.on('end', () => {
       try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
-      catch (_) { reject(new Error('invalid json')); }
+      catch (_) { reject(Object.assign(new Error('invalid json'), { status: 400 })); }
     });
     req.on('error', reject);
   });
