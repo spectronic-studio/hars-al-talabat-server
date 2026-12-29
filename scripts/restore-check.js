@@ -23,9 +23,11 @@ function norm(v) {
   if (typeof v === 'object' && v !== null) return JSON.stringify(v);
   return v;
 }
+// بصمة مستقلة عن ترتيب الصفوف الفيزيائي (قد يختلف بعد الحذف/الاستعادة)
 function sig(rows) {
+  const lines = rows.map(r => JSON.stringify(Object.keys(r).sort().map(k => [k, norm(r[k])]))).sort();
   const h = crypto.createHash('sha256');
-  for (const r of rows) h.update(JSON.stringify(Object.keys(r).sort().map(k => [k, norm(r[k])])));
+  for (const line of lines) h.update(line + '\n');
   return h.digest('hex');
 }
 

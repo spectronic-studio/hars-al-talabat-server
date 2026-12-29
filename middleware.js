@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { query } = require('./db/pool');
 const auth = require('./auth');
+const perms = require('./permissions');
 
 const CSP = "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const SEC_HEADERS = {
@@ -74,7 +75,7 @@ async function audit(workspaceId, userId, action, req, meta = {}, targetType = n
     const ipHash = crypto.createHash('sha256').update(clientIp(req)).digest('hex');
     const safeMeta = {};
     for (const [k, v] of Object.entries(meta || {})) {
-      if (!/^(orders_count|rev|role|reason|public_key_len|status|plan|target_role)$/.test(k)) continue;
+      if (!/^(orders_count|rev|role|reason|public_key_len|status|plan|target_role|from_status|to_status|fields_count|permissions)$/.test(k)) continue;
       safeMeta[k] = v;
     }
     await query(
@@ -97,6 +98,7 @@ async function requireAuth(req, res, minRole = 'readonly') {
   if (!ws) { json(res, 403, { ok: false, error: 'no workspace' }); return null; }
   const rank = { readonly: 0, staff: 1, owner: 2 };
   if ((rank[ws.role] ?? -1) < rank[minRole]) { json(res, 403, { ok: false, error: 'forbidden' }); return null; }
+  ws.effectivePermissions = perms.effectivePermissions(ws.role, ws.permissions);
   return { session, workspace: ws };
 }
 

@@ -85,6 +85,7 @@ async function handle(req, res, p, url) {
       throw err;
     }
     await mw.audit(ws.id, null, 'public.order_created', req, { status: 'wait' }, 'order', code);
+    await mw.audit(ws.id, null, 'order.created', req, { status: 'wait' }, 'order', code);
     return mw.json(res, 201, { ok: true, rev, code, confirmToken: token });
   }
 

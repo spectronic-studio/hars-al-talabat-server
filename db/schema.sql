@@ -43,9 +43,12 @@ CREATE TABLE IF NOT EXISTS workspace_members (
   workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   role text NOT NULL CHECK (role IN ('owner','staff','readonly')),
+  -- صلاحيات دقيقة يمنحها المالك للموظف: orders:write, orders:delete, settings:write, audit:read, members:manage
+  permissions jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (workspace_id, user_id)
 );
+ALTER TABLE workspace_members ADD COLUMN IF NOT EXISTS permissions jsonb NOT NULL DEFAULT '{}'::jsonb;
 CREATE INDEX IF NOT EXISTS wm_user_idx ON workspace_members (user_id);
 
 CREATE TABLE IF NOT EXISTS public_links (
@@ -68,6 +71,21 @@ CREATE TABLE IF NOT EXISTS customers (
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (workspace_id, phone_norm)
 );
+
+CREATE TABLE IF NOT EXISTS products (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  sku text,
+  name text NOT NULL,
+  price numeric NOT NULL DEFAULT 0 CHECK (price >= 0),
+  stock integer NOT NULL DEFAULT 0 CHECK (stock >= 0),
+  active boolean NOT NULL DEFAULT true,
+  raw_json jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS products_ws_sku_uq ON products (workspace_id, sku) WHERE sku IS NOT NULL AND sku <> '';
+CREATE INDEX IF NOT EXISTS products_ws_active_idx ON products (workspace_id, active, name);
 
 CREATE TABLE IF NOT EXISTS orders (
   workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,

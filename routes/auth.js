@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { query, withTx } = require('../db/pool');
 const auth = require('../auth');
 const mw = require('../middleware');
+const perms = require('../permissions');
 
 const failedLogins = new Map();
 function loginThrottled(ident) {
@@ -25,6 +26,7 @@ function userPayload(session, ws, workspaces) {
     user: { id: session.user_id, email: session.email, phone: session.phone_norm },
     workspaceId: ws?.id || null,
     role: ws?.role || null,
+    permissions: perms.effectivePermissions(ws?.role, ws?.permissions),
     publicKey: ws?.public_key || null,
     workspaces
   };
@@ -36,7 +38,10 @@ async function handle(req, res, p, url) {
     if (!ctx) return;
     if (req.headers['x-workspace-id']) {
       const other = await auth.getWorkspaceForUser(ctx.session.user_id, String(req.headers['x-workspace-id']));
-      if (other) ctx.workspace = other;
+      if (other) {
+        other.effectivePermissions = perms.effectivePermissions(other.role, other.permissions);
+        ctx.workspace = other;
+      }
     }
     const link = await query('SELECT public_key FROM public_links WHERE workspace_id=$1 AND active=true ORDER BY created_at ASC LIMIT 1', [ctx.workspace.id]);
     const wsList = await query(
@@ -112,6 +117,41 @@ async function handle(req, res, p, url) {
     if (session) await mw.audit(null, session.user_id, 'auth.logout', req);
     await auth.revokeSession(req, res);
     return mw.json(res, 200, { ok: true });
+  }
+
+  // إدارة الجلسات النشطة دون كشف أي رمز جلسة
+  if (p === '/api/auth/sessions' && req.method === 'GET') {
+    const ctx = await mw.requireAuth(req, res);
+    if (!ctx) return;
+    const r = await query(
+      `SELECT id, device_label, created_at, expires_at FROM sessions
+        WHERE user_id=$1 AND revoked_at IS NULL AND expires_at > now()
+        ORDER BY created_at DESC LIMIT 30`, [ctx.session.user_id]
+    );
+    return mw.json(res, 200, { ok: true, currentSessionId: ctx.session.session_id, sessions: r.rows });
+  }
+
+  if (p === '/api/auth/sessions/revoke' && req.method === 'POST') {
+    const ctx = await mw.requireAuth(req, res);
+    if (!ctx) return;
+    if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
+    const body = await mw.readBody(req, 4096);
+    if (body.all === true) {
+      await auth.revokeAllSessions(ctx.session.user_id);
+      await mw.audit(null, ctx.session.user_id, 'auth.sessions_revoked_all', req);
+      res.setHeader('Set-Cookie', `${auth.SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`);
+      return mw.json(res, 200, { ok: true, revoked: 'all' });
+    }
+    const sid = String(body.sessionId || '');
+    if (!/^[0-9a-f-]{36}$/i.test(sid)) return mw.json(res, 400, { ok: false, error: 'invalid session id' });
+    const r = await query('UPDATE sessions SET revoked_at=now() WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL RETURNING id',
+      [sid, ctx.session.user_id]);
+    if (!r.rowCount) return mw.json(res, 404, { ok: false, error: 'not found' });
+    await mw.audit(null, ctx.session.user_id, 'auth.session_revoked', req, {}, 'session', sid);
+    if (sid === ctx.session.session_id) {
+      res.setHeader('Set-Cookie', `${auth.SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`);
+    }
+    return mw.json(res, 200, { ok: true, revoked: 1 });
   }
 
   if ((p === '/api/account/delete' || p === '/api/auth/account') && req.method === 'POST') {

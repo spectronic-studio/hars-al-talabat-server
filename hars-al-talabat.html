@@ -472,6 +472,12 @@ input[type="range"]{width:100%;accent-color:var(--brown-700);cursor:pointer;heig
 .acc-inline input,.acc-inline select{border:1px solid var(--line,#DDD2BE);border-radius:10px;padding:9px 11px;font:14px system-ui,"Segoe UI",Tahoma,sans-serif;flex:1;min-width:140px}
 .acc-logs{max-height:210px;overflow:auto;font-size:12px;color:var(--muted,#7A6E61)}
 .acc-logs div{padding:5px 0;border-top:1px solid var(--line,#EDE4D5)}
+.acc-member{padding:6px 0;border-bottom:1px dashed var(--line,#E4DACB)}
+.acc-member:last-of-type{border-bottom:0}
+.acc-role{border:1px solid var(--line,#DDD2BE);border-radius:10px;padding:6px 9px;font:13px system-ui,"Segoe UI",Tahoma,sans-serif;background:#fff;color:var(--brown-900,#3A322A)}
+.acc-perms{display:flex;gap:6px 14px;flex-wrap:wrap;margin:4px 0 6px;font-size:12px;color:var(--muted,#7A6E61)}
+.acc-perm{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.acc-perm input{accent-color:var(--brand,#8B5E3C)}
 
 @media print{
   body{background:#fff}
@@ -2717,37 +2723,81 @@ Qté: 1
     openModal('botModal');
   }
 
-  /* ---------- الحساب: المتاجر، الأعضاء، سجل العمليات، التصدير والحذف ---------- */
+  /* ---------- الحساب: المتاجر، الأعضاء، الجلسات، سجل العمليات، التصدير والحذف ---------- */
+  const PERM_OPTS = [
+    ['orders:write','تعديل الطلبات'],
+    ['orders:delete','حذف الطلبات'],
+    ['settings:write','تعديل الإعدادات'],
+    ['audit:read','سجل العمليات']
+  ];
+  function permBoxes(prefix, effective){
+    return PERM_OPTS.map(([k, label]) =>
+      `<label class="acc-perm"><input type="checkbox" data-perm="${k}" ${effective?.[k] ? 'checked' : ''}/> ${label}</label>`).join('');
+  }
+  function readPermBoxes(scope){
+    const out = {};
+    scope.querySelectorAll('input[data-perm]').forEach(cb => { out[cb.dataset.perm] = !!cb.checked; });
+    return out;
+  }
   async function openAccount(){
     openModal('accountModal');
     document.getElementById('accWho').textContent = sync.user ? (sync.user.email || sync.user.phone || '') : '';
     const body = document.getElementById('accBody');
     body.innerHTML = '<p class="muted">جارٍ تحميل بيانات الحساب...</p>';
     try{
-      const [wsR, memR, logR] = await Promise.all([
+      const [wsR, memR, logR, sessR, meR] = await Promise.all([
         apiFetch('/api/workspaces'),
-        sync.role === 'owner' ? apiFetch(`/api/workspaces/${sync.workspaceId}/members`) : Promise.resolve(null),
-        sync.role === 'owner' ? apiFetch('/api/audit') : Promise.resolve(null)
+        apiFetch(`/api/workspaces/${sync.workspaceId}/members`),
+        apiFetch('/api/audit'),
+        apiFetch('/api/auth/sessions'),
+        apiFetch('/api/auth/me')
       ]);
       if(!wsR.ok) throw new Error('تعذّر تحميل المتاجر');
+      if(meR.ok) sync.user = meR.data.user;
       sync.workspaces = wsR.data.workspaces || [];
       const rows = sync.workspaces.map(w => `<div class="acc-row"><span><strong>${esc(w.name)}</strong> · ${w.role === 'owner' ? 'مالك' : w.role === 'staff' ? 'موظف' : 'قراءة فقط'}${w.id === sync.workspaceId ? ' · <b>الحالي</b>' : ''}</span>${w.id !== sync.workspaceId ? `<button class="btn btn-soft btn-sm" data-switch-ws="${w.id}">التبديل</button>` : ''}</div>`).join('');
-      const membersBlock = memR?.ok ? `<div class="acc-block"><h3>أعضاء المتجر الحالي</h3>
-        ${(memR.data.members || []).map(m => `<div class="acc-row"><span>${esc(m.email || m.phone_norm || m.id)} · ${m.role === 'owner' ? 'مالك' : m.role === 'staff' ? 'موظف' : 'قراءة فقط'}</span>${m.role !== 'owner' ? `<button class="btn btn-ghost btn-sm" data-remove-member="${m.id}">إزالة</button>` : ''}</div>`).join('')}
+      const membersBlock = memR.ok ? `<div class="acc-block"><h3>أعضاء المتجر الحالي</h3>
+        ${(memR.data.members || []).map(m => {
+          const eff = m.role === 'owner' ? { 'orders:write':true,'orders:delete':true,'settings:write':true,'audit:read':true }
+            : m.role === 'readonly' ? {}
+            : { 'orders:write':true,'orders:delete':false,'settings:write':true,'audit:read':false, ...(m.permissions || {}) };
+          return `<div class="acc-member" data-member-card="${m.id}">
+            <div class="acc-row"><span>${esc(m.email || m.phone_norm || m.id)}</span>
+              <select data-member-role="${m.id}" class="acc-role">
+                <option value="owner" ${m.role==='owner'?'selected':''}>مالك</option>
+                <option value="staff" ${m.role==='staff'?'selected':''}>موظف</option>
+                <option value="readonly" ${m.role==='readonly'?'selected':''}>قراءة فقط</option>
+              </select>
+              ${m.role !== 'owner' ? `<button class="btn btn-ghost btn-sm" data-remove-member="${m.id}">إزالة</button>` : ''}
+            </div>
+            ${m.role !== 'owner' ? `<div class="acc-perms" data-member-perms="${m.id}">${permBoxes('m-'+m.id, eff)}</div>
+              <div class="acc-inline"><button class="btn btn-soft btn-sm" data-save-member="${m.id}">حفظ الصلاحيات</button></div>` : ''}
+          </div>`;
+        }).join('')}
         <form id="accAddMember" class="acc-inline">
           <input id="accMemberId" required placeholder="بريد العضو أو هاتفه (مسجّل مسبقاً)" />
-          <select id="accMemberRole"><option value="staff">موظف (تعديل)</option><option value="readonly">قراءة فقط</option><option value="owner">مالك</option></select>
+          <select id="accMemberRole"><option value="staff">موظف</option><option value="readonly">قراءة فقط</option><option value="owner">مالك</option></select>
           <button class="btn btn-soft btn-sm" type="submit">إضافة</button>
-        </form></div>` : '';
-      const logsBlock = logR?.ok ? `<div class="acc-block"><h3>سجل العمليات (آخر 20)</h3><div class="acc-logs">
+        </form>
+        <div id="accMemberPerms" class="acc-perms">${permBoxes('add', { 'orders:write':true,'settings:write':true })}</div>
+      </div>` : '';
+      const sessBlock = sessR.ok ? `<div class="acc-block"><h3>الجلسات النشطة</h3>
+        ${(sessR.data.sessions || []).map(s => `<div class="acc-row"><span>${esc(String(s.device_label || 'جهاز').slice(0,70))} · ${esc(String(s.created_at || '').slice(0,16).replace('T',' '))}${s.id === sessR.data.currentSessionId ? ' · <b>هذا الجهاز</b>' : ''}</span>
+          ${s.id === sessR.data.currentSessionId ? '' : `<button class="btn btn-ghost btn-sm" data-revoke-session="${s.id}">إنهاء</button>`}</div>`).join('')}
+        <div class="acc-inline"><button class="btn btn-ghost btn-sm" id="btnRevokeAll">إنهاء كل الجلسات</button></div>
+      </div>` : '';
+      const logsBlock = logR.ok ? `<div class="acc-block"><h3>سجل العمليات (آخر 20)</h3><div class="acc-logs">
         ${(logR.data.logs || []).slice(0,20).map(l => `<div>${esc(String(l.created_at || '').slice(0,19).replace('T',' '))} · ${esc(l.action)}${l.target_id ? ' · ' + esc(l.target_id) : ''}</div>`).join('') || '<p class="muted">لا توجد عمليات بعد</p>'}
       </div></div>` : '';
+      const effMe = meR.ok ? (meR.data.permissions || {}) : {};
+      const permLine = PERM_OPTS.filter(([k]) => effMe[k]).map(([,l]) => l).join(' · ') || 'قراءة فقط';
       body.innerHTML = `
         <div class="acc-block"><h3>متاجرك</h3>${rows}
           <form id="accCreateWs" class="acc-inline"><input id="accWsName" required placeholder="اسم متجر جديد" /><button class="btn btn-soft btn-sm" type="submit">إنشاء متجر</button></form>
         </div>
-        ${membersBlock}${logsBlock}
+        ${membersBlock}${sessBlock}${logsBlock}
         <div class="acc-block"><h3>بياناتك وصلاحياتك</h3>
+          <p class="muted" style="margin:0 0 8px">${sync.role === 'owner' ? 'مالك المتجر · كل الصلاحيات' : esc(permLine)}</p>
           <div class="acc-inline">
             <button class="btn btn-soft btn-sm" id="btnAccExport">تصدير كل بياناتي (JSON)</button>
             <button class="btn btn-ghost btn-sm" id="btnAccLogout">تسجيل الخروج</button>
@@ -2780,10 +2830,35 @@ Qté: 1
     });
     $('#accAddMember')?.addEventListener('submit', async e => {
       e.preventDefault();
+      const role = $('#accMemberRole').value;
       const r = await apiFetch(`/api/workspaces/${sync.workspaceId}/members`, { method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ identifier: $('#accMemberId').value.trim(), role: $('#accMemberRole').value }) });
+        body: JSON.stringify({ identifier: $('#accMemberId').value.trim(), role,
+          permissions: role === 'staff' ? readPermBoxes($('#accMemberPerms')) : {} }) });
       if(!r.ok) return toast(r.data?.error || 'تعذّر إضافة العضو');
       toast('تمت إضافة العضو'); openAccount();
+    });
+    document.querySelectorAll('[data-save-member]').forEach(b => b.addEventListener('click', async () => {
+      const uid = b.dataset.saveMember;
+      const role = document.querySelector(`[data-member-role="${uid}"]`)?.value;
+      const perms = readPermBoxes(document.querySelector(`[data-member-perms="${uid}"]`));
+      const r = await apiFetch(`/api/workspaces/${sync.workspaceId}/members`, { method:'PATCH', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ userId: uid, role, permissions: perms }) });
+      if(!r.ok) return toast(r.data?.error || 'تعذّر حفظ الصلاحيات');
+      toast('تم حفظ صلاحيات العضو'); openAccount();
+    }));
+    document.querySelectorAll('[data-revoke-session]').forEach(b => b.addEventListener('click', async () => {
+      const r = await apiFetch('/api/auth/sessions/revoke', { method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ sessionId: b.dataset.revokeSession }) });
+      if(!r.ok) return toast(r.data?.error || 'تعذّر إنهاء الجلسة');
+      toast('تم إنهاء الجلسة'); openAccount();
+    }));
+    $('#btnRevokeAll')?.addEventListener('click', async () => {
+      if(!confirm('سيُنهى كل الجلسات النشطة لحسابك، بما فيها هذا الجهاز. متابعة؟')) return;
+      const r = await apiFetch('/api/auth/sessions/revoke', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ all: true }) });
+      if(!r.ok) return toast(r.data?.error || 'تعذّر إنهاء الجلسات');
+      try{ localStorage.removeItem(KEY); }catch(_){}
+      sync.wsOverride = '';
+      showAuthGate('تم إنهاء كل الجلسات؛ سجّل الدخول مجدداً');
     });
     document.querySelectorAll('[data-remove-member]').forEach(b => b.addEventListener('click', async () => {
       if(!confirm('إزالة هذا العضو من المتجر؟')) return;

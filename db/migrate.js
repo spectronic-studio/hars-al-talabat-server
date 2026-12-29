@@ -3,10 +3,16 @@ const fs = require('fs');
 const path = require('path');
 const { pool, query, withTx } = require('./pool');
 
-const VERSION = '2026-12-28-phase1-core';
+const VERSION = '2026-12-29-phase1-core';
 const SCHEMA_FILE = path.join(__dirname, 'schema.sql');
 
 async function migrate() {
+  const sch = String(process.env.PGSCHEMA || '').trim();
+  if (sch) {
+    if (!/^[a-z_][a-z0-9_]{0,60}$/.test(sch)) throw new Error('PGSCHEMA غير صالح');
+    // إن لم يكن المخطط موجوداً يتجاوزه PostgreSQL بصمت ويكتب في public؛ ننشئه أولاً لضمان العزل
+    await query('CREATE SCHEMA IF NOT EXISTS "' + sch + '"');
+  }
   const sql = fs.readFileSync(SCHEMA_FILE, 'utf8');
   await withTx(async client => {
     await client.query('SELECT 1');

@@ -84,9 +84,9 @@ async function revokeAllSessions(userId) {
 
 async function getWorkspaceForUser(userId, workspaceId) {
   const q = workspaceId
-    ? `SELECT w.*, m.role FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id
+    ? `SELECT w.*, m.role, m.permissions FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id
         WHERE m.user_id=$1 AND w.id=$2`
-    : `SELECT w.*, m.role FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id
+    : `SELECT w.*, m.role, m.permissions FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id
         WHERE m.user_id=$1 ORDER BY w.created_at ASC LIMIT 1`;
   const r = await query(q, workspaceId ? [userId, workspaceId] : [userId]);
   return r.rowCount ? r.rows[0] : null;
