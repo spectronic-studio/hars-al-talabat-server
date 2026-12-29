@@ -1,6 +1,8 @@
 /* صفحتا الزبون العامتان: طلب COD (/o/:publicKey) وتأكيد الطلب (/c/:token) */
 const WILAYA_NAMES = ['أدرار','الشلف','الأغواط','أم البواقي','باتنة','بجاية','بسكرة','بشار','البليدة','البويرة','تمنراست','تبسة','تلمسان','تيارت','تيزي وزو','الجزائر','الجلفة','جيجل','سطيف','سعيدة','سكيكدة','سيدي بلعباس','عنابة','قالمة','قسنطينة','المدية','مستغانم','المسيلة','معسكر','ورقلة','وهران','البيض','إليزي','برج بوعريريج','بومرداس','الطارف','تندوف','تيسمسيلت','الوادي','خنشلة','سوق أهراس','تيبازة','ميلة','عين الدفلى','النعامة','عين تموشنت','غرداية','غليزان','تيميمون','برج باجي مختار','أولاد جلال','بني عباس','عين صالح','عين قزام','تقرت','جانت','المغير','المنيعة'];
 function escHtml(v){ return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+/* تهريب آمن للقيم المضمنة داخل وسم <script> (يمنع </script> في معامل src) */
+function js(v){ return JSON.stringify(String(v ?? '')).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026'); }
 
 function orderPage(settings, src, publicKey) {
   const s = settings || {};
@@ -90,15 +92,15 @@ h1{font-size:21px;margin:0 0 6px;color:#4A3726}.sub{margin:0 0 18px;color:#7A6E6
 <select id="fees" hidden>${feeOptions}</select>
 <script>
 (function(){
-  var KEY = ${JSON.stringify(publicKey || '')};
-  var SRC = ${JSON.stringify(String(src || '').slice(0, 80))};
+  var KEY = ${js(publicKey || '')};
+  var SRC = ${js(String(src || '').slice(0, 80))};
   var PRICE = ${price};
   var fees = {};
   document.querySelectorAll('#fees option').forEach(function(o){ fees[o.value] = Number(o.dataset.fee) || 700; });
   var wilaya = document.getElementById('cwilaya'), qty = document.getElementById('cqty');
   function upd(){
     var w = wilaya.value, q = Math.max(1, Math.min(20, Number(qty.value) || 1));
-    var fee = fees[w], unit = ${JSON.stringify(isFr ? ' DA' : ' دج')};
+    var fee = fees[w], unit = ${js(isFr ? ' DA' : ' دج')};
     document.getElementById('tFee').textContent = fee == null ? '—' : fee.toLocaleString('fr-DZ') + unit;
     document.getElementById('tProd').textContent = (PRICE * q).toLocaleString('fr-DZ') + unit;
     document.getElementById('tTotal').textContent = fee == null ? '—' : (PRICE * q + fee).toLocaleString('fr-DZ') + unit;
@@ -112,12 +114,12 @@ h1{font-size:21px;margin:0 0 6px;color:#4A3726}.sub{margin:0 0 18px;color:#7A6E6
     var name = document.getElementById('cname').value.trim();
     var phone = document.getElementById('cphone').value.trim();
     var commune = document.getElementById('ccommune').value.trim();
-    if(!name || !phone || !commune) return fail(${JSON.stringify(L.errReq)});
-    if(!wilaya.value) return fail(${JSON.stringify(L.errWilaya)});
+    if(!name || !phone || !commune) return fail(${js(L.errReq)});
+    if(!wilaya.value) return fail(${js(L.errWilaya)});
     var digits = phone.replace(/\\D/g, '');
     if(digits.startsWith('213')) digits = digits.slice(3);
     if(digits.startsWith('0')) digits = digits.slice(1);
-    if(!/^[567]\\d{8}$/.test(digits)) return fail(${JSON.stringify(L.errPhone)});
+    if(!/^[567]\\d{8}$/.test(digits)) return fail(${js(L.errPhone)});
     var btn = document.getElementById('send'); btn.disabled = true;
     fetch('/api/public-order', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
       key: KEY, customer: name, phone: '0' + digits, wilaya: wilaya.value, commune: commune,
@@ -127,7 +129,7 @@ h1{font-size:21px;margin:0 0 6px;color:#4A3726}.sub{margin:0 0 18px;color:#7A6E6
       if(!d.ok) throw new Error(d.error || 'err');
       document.getElementById('f').hidden = true;
       document.getElementById('done').hidden = false;
-    }).catch(function(){ btn.disabled = false; fail(${JSON.stringify(L.errNet)}); });
+    }).catch(function(){ btn.disabled = false; fail(${js(L.errNet)}); });
   });
 })();
 </script></body></html>`;
@@ -222,7 +224,7 @@ h1{font-size:21px;margin:0 0 6px;color:#4A3726;line-height:1.4}
 </div>
 <script>
 (function(){
-  var token = ${JSON.stringify(token)};
+  var token = ${js(token)};
   function send(decision, btn){
     btn.disabled = true;
     fetch('/api/confirm/' + encodeURIComponent(token), {
@@ -234,7 +236,7 @@ h1{font-size:21px;margin:0 0 6px;color:#4A3726;line-height:1.4}
     }).catch(function(){
       btn.disabled = false;
       var err = document.getElementById('err');
-      if(err){ err.hidden = false; err.textContent = ${JSON.stringify(L.errNet)}; }
+      if(err){ err.hidden = false; err.textContent = ${js(L.errNet)}; }
     });
   }
   var yes = document.getElementById('yes'), no = document.getElementById('no');
