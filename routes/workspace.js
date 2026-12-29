@@ -7,6 +7,8 @@ const ord = require('../db/orders');
 function validId(v) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || '')); }
 function publicKey() { return crypto.randomBytes(16).toString('hex'); }
 
+const ROLE_RANK = { readonly: 0, staff: 1, owner: 2 };
+
 async function resolveWorkspace(req, res, minRole = 'readonly') {
   const ctx = await mw.requireAuth(req, res, minRole);
   if (!ctx) return null;
@@ -14,7 +16,9 @@ async function resolveWorkspace(req, res, minRole = 'readonly') {
   if (wanted && wanted !== ctx.workspace.id) {
     if (!validId(wanted)) { mw.json(res, 403, { ok: false, error: 'forbidden' }); return null; }
     const other = await auth.getWorkspaceForUser(ctx.session.user_id, wanted);
-    if (!other) { mw.json(res, 403, { ok: false, error: 'forbidden' }); return null; }
+    if (!other || (ROLE_RANK[other.role] ?? -1) < (ROLE_RANK[minRole] ?? 0)) {
+      mw.json(res, 403, { ok: false, error: 'forbidden' }); return null;
+    }
     ctx.workspace = other;
   }
   return ctx;
@@ -136,16 +140,22 @@ async function handle(req, res, p) {
   }
 
   if (p === '/api/account/export' && req.method === 'GET') {
-    const ctx = await mw.requireAuth(req, res, 'owner');
+    const ctx = await mw.requireAuth(req, res);
     if (!ctx) return;
+    // يُصدَّر كامل بيانات المتاجر التي يملكها المستخدم فقط؛ عضوياته في متاجر الغير
+    // تُدرج كأسماء وأدوار دون كشف بيانات تلك المتاجر.
     const wsRows = await query(
       `SELECT w.*, m.role FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id
-        WHERE m.user_id=$1 AND m.role='owner' ORDER BY w.created_at ASC`, [ctx.session.user_id]
+        WHERE m.user_id=$1 ORDER BY w.created_at ASC`, [ctx.session.user_id]
     );
-    const out = { exportedAt: new Date().toISOString(), account: { id: ctx.session.user_id, email: ctx.session.email, phone: ctx.session.phone_norm }, workspaces: [] };
+    const out = { exportedAt: new Date().toISOString(), account: { id: ctx.session.user_id, email: ctx.session.email, phone: ctx.session.phone_norm }, workspaces: [], memberships: [] };
     for (const w of wsRows.rows) {
-      const data = await ord.getState(w.id);
-      out.workspaces.push({ id: w.id, name: w.name, publicKey: data.publicKey, rev: data.rev, state: data.state });
+      if (w.role === 'owner') {
+        const data = await ord.getState(w.id);
+        out.workspaces.push({ id: w.id, name: w.name, publicKey: data.publicKey, rev: data.rev, state: data.state });
+      } else {
+        out.memberships.push({ id: w.id, name: w.name, role: w.role });
+      }
     }
     await mw.audit(null, ctx.session.user_id, 'account.exported', req);
     return mw.json(res, 200, out, {
