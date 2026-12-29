@@ -115,21 +115,31 @@ async function handle(req, res, p, url) {
   }
 
   if ((p === '/api/account/delete' || p === '/api/auth/account') && req.method === 'POST') {
-    const ctx = await mw.requireAuth(req, res, 'owner');
+    // أي مستخدم مسجّل يملك حذف حسابه: تُحذف متاجره التي يملكها وحده،
+    // وتُزال عضويته من المتاجر المشتركة دون المساس ببيانات الآخرين.
+    const ctx = await mw.requireAuth(req, res);
     if (!ctx) return;
     const body = await mw.readBody(req, 8192);
     if (!auth.verifyPassword(body.password, (await query('SELECT password_hash FROM users WHERE id=$1', [ctx.session.user_id])).rows[0]?.password_hash)) {
       return mw.json(res, 403, { ok: false, error: 'كلمة المرور غير صحيحة' });
     }
-    // حذف فعلي لكل بيانات المستخدم ومتاجره داخل معاملة واحدة
+    // حذف فعلي لبيانات المستخدم، ولا يُحذف إلا المتاجر التي يملكها وحده؛
+    // المتاجر المشتركة يُزال منها عضويته فقط حتى لا تُدمَّر بيانات مالك آخر.
     await withTx(async client => {
-      const wsIds = await client.query('SELECT workspace_id FROM workspace_members WHERE user_id=$1', [ctx.session.user_id]);
+      const wsIds = await client.query(
+        `SELECT m.workspace_id FROM workspace_members m
+          WHERE m.user_id=$1 AND m.role='owner'
+            AND NOT EXISTS (SELECT 1 FROM workspace_members o
+                             WHERE o.workspace_id=m.workspace_id AND o.role='owner' AND o.user_id<>$1)`,
+        [ctx.session.user_id]
+      );
       for (const r of wsIds.rows) {
         await client.query('DELETE FROM orders WHERE workspace_id=$1', [r.workspace_id]);
         await client.query('DELETE FROM customers WHERE workspace_id=$1', [r.workspace_id]);
         await client.query('DELETE FROM public_links WHERE workspace_id=$1', [r.workspace_id]);
         await client.query('DELETE FROM workspaces WHERE id=$1', [r.workspace_id]);
       }
+      // عضوية المستخدم في بقية المتاجر تُحذف تلقائياً بـ ON DELETE CASCADE
       await client.query('DELETE FROM users WHERE id=$1', [ctx.session.user_id]);
     });
     await mw.audit(null, null, 'account.delete', req, { reason: 'owner_request' });
