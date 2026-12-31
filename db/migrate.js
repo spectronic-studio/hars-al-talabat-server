@@ -1,6 +1,12 @@
 /* تطبيق مخطط المرحلة 1 داخل معاملة واحدة، قابل لإعادة التشغيل */
 const fs = require('fs');
 const path = require('path');
+const { migrationConnectionString } = require('./migration-connection');
+// Use the owner connection only when this file is run as the migration CLI.
+// Importing it from server.js must keep the app's least-privilege DATABASE_URL.
+if (require.main === module) {
+  process.env.DATABASE_URL = migrationConnectionString(process.env);
+}
 const { pool, query, withTx } = require('./pool');
 
 const VERSION = '2026-12-29-phase1-core';
