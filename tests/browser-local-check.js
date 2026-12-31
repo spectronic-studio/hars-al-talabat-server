@@ -8,8 +8,9 @@ const delay = ms => new Promise(r => setTimeout(r, ms));
 
 async function checkBrowser(base, temp, env) {
   Object.assign(process.env, { DATABASE_URL: env.DATABASE_URL, PGSSLMODE: env.PGSSLMODE, PGPOOL_MAX: env.PGPOOL_MAX, PGSCHEMA: env.PGSCHEMA });
-  const auth = require('../server/auth');
-  const testDb = require('../server/db/pool');
+  const auth = require('../auth');
+  const testDb = require('../db/pool');
+  const merchantData = require('../db/merchant-data');
   const profile = path.join(temp, 'edge-profile');
   const browser = spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', [
     '--headless', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0',
@@ -47,8 +48,8 @@ async function checkBrowser(base, temp, env) {
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || 'Page evaluation failed');
       return r.result.value;
     }
-    async function until(expression) {
-      for (let i = 0; i < 100; i++) { if (await evaluate(expression)) return; await delay(100); }
+    async function until(expression, attempts = 100) {
+      for (let i = 0; i < attempts; i++) { if (await evaluate(expression)) return; await delay(100); }
       throw new Error('Timed out waiting for ' + expression);
     }
     async function size(width, height) {
@@ -98,13 +99,42 @@ async function checkBrowser(base, temp, env) {
     await until(`document.title.includes('HARES') && !!document.querySelector('link[rel="canonical"]')`);
     assert.equal(await evaluate(`document.documentElement.lang`), 'ar');
     assert((await evaluate(`document.querySelector('meta[name="description"]').content`)).includes('الجزائريين'));
+    const homeLayout = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth,canonical:document.querySelector('link[rel="canonical"]').href})`);
+    assert(homeLayout.scroll <= homeLayout.width, JSON.stringify(homeLayout));
+    await screenshot('public-home-ar');
+    await evaluate(`document.querySelector('#lang').click(); true`);
+    await until(`document.documentElement.lang==='fr' && document.documentElement.dir==='ltr'`);
+    await screenshot('public-home-fr');
+    await evaluate(`document.querySelector('#lang').click(); true`);
+    await size(390, 844);
+    const publicMobile = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+    assert(publicMobile.scroll <= publicMobile.width, JSON.stringify(publicMobile));
+    await screenshot('public-home-mobile');
+    await size(1280, 800);
     console.log('PASS public HARES landing page, canonical SEO metadata and Arabic direction');
+    const robots = await fetch(base + '/robots.txt').then(r=>r.text());
+    const sitemap = await fetch(base + '/sitemap.xml').then(r=>r.text());
+    assert(robots.includes('Sitemap:') && sitemap.includes('/sitemap-site.xml'));
+    assert((await fetch(base + '/sitemap-site.xml')).ok);
+    await send('Page.navigate', { url: base + '/admin' });
+    await until(`document.title.includes('HARES') && !!document.querySelector('#loginForm')`);
+    assert((await evaluate(`document.querySelector('header h1').textContent`)).includes('HARES'));
+    await screenshot('platform-admin-ar');
+    await size(390, 844);
+    const adminMobile = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+    assert(adminMobile.scroll <= adminMobile.width, JSON.stringify(adminMobile));
+    await screenshot('platform-admin-mobile');
+    await size(1280, 800);
+    console.log('PASS separate platform owner entry and public sitemap routes');
     await send('Page.navigate', { url: base + '/team' });
-    await until(`!!document.querySelector('#authGate:not([hidden])')`);
-    assert.equal(await evaluate(`document.querySelector('[data-authmode="register"]').hidden`), true);
-    assert((await evaluate(`document.querySelector('#authTitle').textContent`)).includes('فريق'));
-    console.log('PASS employee entry is separate and invite-only');
+    await until(`!!document.querySelector('#teamLogin:not([hidden])') && !!document.querySelector('#teamLoginForm')`);
+    assert.equal(await evaluate(`!!document.querySelector('#app')`), false);
+    assert.equal(await evaluate(`!!document.querySelector('#teamLoginForm [name="identifier"]')`), true);
+    assert.equal(await evaluate(`!!document.querySelector('#teamLoginForm [name="password"]')`), true);
+    console.log('PASS standalone employee entry is separate and has no self-registration');
     await send('Page.navigate', { url: base + '/merchant' });
+    await until(`!!document.querySelector('#authGate:not([hidden])')`);
+    await evaluate(`(()=>{try{const s=JSON.parse(localStorage.getItem('orderguard_v1')||'{}'); s.settings={...(s.settings||{}),shopPinHash:''}; localStorage.setItem('orderguard_v1',JSON.stringify(s)); sessionStorage.setItem('og_unlocked','1')}catch{}; location.reload(); return true})()`);
     await until(`!!document.querySelector('#authGate:not([hidden])')`);
     await evaluate(`document.querySelector('[data-authmode="register"]').click(); true`);
     await evaluate(`document.querySelector('#authIdentifier').value='browser@example.test'; document.querySelector('#authPassword').value='BrowserTestExample123!'; document.querySelector('#authShopName').value='Browser Smoke Store'; document.querySelector('#authSubmit').click(); true`);
@@ -114,6 +144,7 @@ async function checkBrowser(base, temp, env) {
     await evaluate(`document.querySelector('#tourSkip').click(); true`);
     await until(`!document.querySelector('#tourModal.open')`);
     console.log('PASS onboarding dismissed');
+    await until(`!document.querySelector('#lockModal.open')`);
     await until(`!!document.querySelector('.nav-item[data-view="hares-store"]') || !!document.querySelector('.nav-item[data-view="hares"]') || !!document.querySelector('.nav-item[data-view="store"]')`);
     const initial = await evaluate(`({lang:document.documentElement.lang,dir:document.documentElement.dir,width:innerWidth,scroll:document.documentElement.scrollWidth})`);
     console.log('PASS desktop dashboard rendered', JSON.stringify(initial));
@@ -128,7 +159,8 @@ async function checkBrowser(base, temp, env) {
     await until(`document.documentElement.dir==='ltr'`);
     console.log('PASS French layout direction', JSON.stringify(await evaluate(`({lang:document.documentElement.lang,dir:document.documentElement.dir})`)));
     await evaluate(`Array.from(document.querySelectorAll('.nav-item')).find(b=>b.dataset.view==='hares-store').click(); true`);
-    await until(`!!document.querySelector('#hares-store-panel [data-hp-tab]')`);
+    try { await until(`!!document.querySelector('#hares-store-panel [data-hp-tab]')`, 300); }
+    catch (error) { throw new Error(error.message + ' · ' + JSON.stringify(await evaluate(`({panel:document.querySelector('#hares-store-panel')?.outerHTML.slice(0,800), navActive:document.querySelector('.nav-item[data-view="hares-store"]')?.className, body:document.body.innerText.slice(-500)})`))); }
     const frenchTabs = await evaluate(`Array.from(document.querySelectorAll('#hares-store-panel [data-hp-tab]')).map(b=>b.textContent.trim())`);
     assert(frenchTabs.includes('Produits'), JSON.stringify(frenchTabs));
     console.log('PASS French merchant tabs', JSON.stringify(frenchTabs));
@@ -154,10 +186,23 @@ async function checkBrowser(base, temp, env) {
     try { await until(`!window.testForm.isConnected && document.querySelector('[data-hp-form="store"] [name="name"]')?.value==='Browser Smoke Store'`); }
     catch (e) { throw new Error(e.message + ' · ' + JSON.stringify(await evaluate(`({status:document.querySelector('.hp-status')?.textContent, name:document.querySelector('[data-hp-form="store"] [name="name"]')?.value, connected:window.testForm.isConnected})`))); }
     console.log('PASS merchant store created and published through UI');
+    const starterAccess = await evaluate(`fetch('/api/merchant/templates').then(r=>r.json())`);
+    assert.equal(starterAccess.plan.code, 'free');
+    assert.deepEqual(starterAccess.templates.filter(t=>t.tier==='basic').map(t=>t.available), [true,true,true]);
+    assert(starterAccess.templates.filter(t=>t.tier==='premium').every(t=>!t.available));
+    const merchantWorkspace = await evaluate(`fetch('/api/auth/me').then(r=>r.json()).then(j=>j.workspaceId)`);
+    const proPlan = await testDb.query("SELECT id FROM plans WHERE code='pro'");
+    await testDb.query('UPDATE subscriptions SET plan_id=$2,status=\'active\',period_end=now()+interval \'1 month\' WHERE workspace_id=$1', [merchantWorkspace, proPlan.rows[0].id]);
+    await size(1280, 800);
+    await send('Page.navigate', { url: base + '/merchant' });
+    await until(`!!document.querySelector('#app:not([hidden])')`);
+    await evaluate(`Array.from(document.querySelectorAll('.nav-item')).find(b=>b.dataset.view==='hares-store').click(); true`);
+    await until(`!!document.querySelector('#hares-store-panel [data-hp-form="design"]')`);
+    console.log('PASS starter template lock and pro template unlock');
     await evaluate(`(()=>{const f=document.querySelector('[data-template-filter]'); f.value='electrical'; f.dispatchEvent(new Event('change',{bubbles:true})); return true})()`);
-    assert.equal(await evaluate(`document.querySelectorAll('.hp-template:not([hidden])').length`), 1);
+    assert.equal(await evaluate(`document.querySelectorAll('[data-template-wrap]:not([hidden])').length`), 1);
     await evaluate(`(()=>{const f=document.querySelector('[data-template-filter]'); f.value='all'; f.dispatchEvent(new Event('change',{bubbles:true})); const q=document.querySelector('[data-template-search]'); q.value='digital-workspace'; q.dispatchEvent(new Event('input',{bubbles:true})); return true})()`);
-    assert.equal(await evaluate(`document.querySelectorAll('.hp-template:not([hidden])').length`), 1);
+    assert.equal(await evaluate(`document.querySelectorAll('[data-template-wrap]:not([hidden])').length`), 1);
     await evaluate(`(()=>{const q=document.querySelector('[data-template-search]'); q.value=''; q.dispatchEvent(new Event('input',{bubbles:true})); return true})()`);
     console.log('PASS template category filter and search');
     await evaluate(`(()=>{const f=document.querySelector('[data-hp-form="design"]'); f.querySelector('[value="boutique-atelier"]').click(); f.elements.applyPalette.click(); f.elements.density.value='spacious'; f.elements.imageRatio.value='square'; f.elements.columns.value='4'; f.elements.mobileColumns.value='2'; f.elements.imageRatio.dispatchEvent(new Event('change',{bubbles:true})); window.designForm=f; return true})()`);
@@ -174,10 +219,11 @@ async function checkBrowser(base, temp, env) {
     const doc = await send('DOM.getDocument');
     const fileInput = await send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '[data-hp-form="product"] [name="imageFile"]' });
     await send('DOM.setFileInputFiles', { nodeId: fileInput.nodeId, files: [samplePath] });
-    await evaluate(`(()=>{const f=document.querySelector('[data-hp-form="product"]'); f.querySelector('[name="name"]').value='Browser test product'; f.querySelector('[name="price"]').value='900'; f.querySelector('[name="stock"]').value='3'; f.requestSubmit(); return true})()`);
+    await evaluate(`(()=>{const f=document.querySelector('[data-hp-form="product"]'); f.querySelector('[name="name"]').value='Browser test product'; f.querySelector('[name="price"]').value='900'; f.querySelector('[name="stock"]').value='3'; f.querySelector('[name="pageStyle"]').value='technical'; f.requestSubmit(); return true})()`);
     await until(`document.querySelector('#hares-store-panel').textContent.includes('Browser test product')`);
     console.log('PASS mobile merchant product creation');
     assert.equal(await evaluate(`fetch('/api/merchant/products').then(r=>r.json()).then(j=>j.products.find(p=>p.name==='Browser test product').images.length)`), 1);
+    assert.equal(await evaluate(`fetch('/api/merchant/products').then(r=>r.json()).then(j=>j.products.find(p=>p.name==='Browser test product').raw_json.pageStyle)`), 'technical');
     await screenshot('mobile-ar-products');
     await evaluate(`document.querySelector('[data-hp-tab="orders"]').click(); true`);
     await until(`!!document.querySelector('#hares-store-panel')`);
@@ -198,7 +244,8 @@ async function checkBrowser(base, temp, env) {
       'heritage-luxe': { primary:'#d9b77b', accent:'#a87b49', background:'#241820', surface:'#35242e', text:'#f7eddd', textMuted:'#d1bcb0', border:'#664b53' },
       'modern-pro': { primary:'#146b62', accent:'#c1dfd4', background:'#f1f5f3', surface:'#ffffff', text:'#182c29', textMuted:'#4f635e', border:'#d2ded9' },
       'electro-circuit': { primary:'#ffb629', accent:'#f7d578', background:'#191c20', surface:'#262b31', text:'#f4f3ec', textMuted:'#b9bec4', border:'#434951' },
-      'digital-workspace': { primary:'#635bdb', accent:'#b9b5ff', background:'#f1f0ff', surface:'#ffffff', text:'#242247', textMuted:'#555575', border:'#d8d6f1' }
+      'digital-workspace': { primary:'#635bdb', accent:'#b9b5ff', background:'#f1f0ff', surface:'#ffffff', text:'#242247', textMuted:'#555575', border:'#d8d6f1' },
+      'playroom-kids': { primary:'#e4775c', accent:'#ffd398', background:'#fff7ed', surface:'#fffdf8', text:'#382e43', textMuted:'#6f6476', border:'#eadccd' }
     };
     const previews = {
       fashion: { brand:'Atelier Noire', description:'Maroquinerie et accessoires aux lignes sculpturales.', names:['Sac Sienna','Sac Minuit','Sac Aube','Sac Cuir','Sac Atelier','Sac Terre'] },
@@ -210,7 +257,7 @@ async function checkBrowser(base, temp, env) {
       electro: { brand:'Volt Maison', description:'Appareils électriques pour la maison et le quotidien.', names:['Bouilloire Volt','Bouilloire Pro','Bouilloire Plus','Bouilloire S','Bouilloire Max','Bouilloire Go'] },
       digital: { brand:'Pixel Workspace', description:'Ordinateurs et outils numériques pour votre espace de travail.', names:['Portable Pixel','Portable Air','Portable Pro','Portable Studio','Portable Go','Portable Max'] }
     };
-    for (const [template, name] of [['editorial-quiet','editorial'], ['boutique-atelier','boutique'], ['catalog-clear','catalog'], ['fashion-runway','fashion'], ['beauty-studio','beauty'], ['tech-slate','tech'], ['artisan-pantry','artisan'], ['heritage-luxe','heritage'], ['modern-pro','modern'], ['electro-circuit','electro'], ['digital-workspace','digital']]) {
+    for (const [template, name] of [['editorial-quiet','editorial'], ['boutique-atelier','boutique'], ['catalog-clear','catalog'], ['fashion-runway','fashion'], ['beauty-studio','beauty'], ['tech-slate','tech'], ['artisan-pantry','artisan'], ['heritage-luxe','heritage'], ['modern-pro','modern'], ['electro-circuit','electro'], ['digital-workspace','digital'], ['playroom-kids','kids']]) {
       const theme = Object.fromEntries(Object.entries(palettes[template]).map(([key, value]) =>
         ['--color-' + (key === 'textMuted' ? 'text-muted' : key), value]));
       await evaluate(`fetch('/api/merchant/store',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({template:${JSON.stringify(template)},theme:${JSON.stringify(theme)},sections:{design:{density:'auto',imageRatio:'auto',columns:'auto',mobileColumns:'auto'}}})}).then(r=>r.json()).then(j=>j.ok)`);
@@ -219,6 +266,10 @@ async function checkBrowser(base, temp, env) {
       await until(`document.body?.dataset.template===${JSON.stringify(template)} && !!document.querySelector('[data-add]:not([disabled])')`);
       assert.equal(await evaluate(`document.querySelectorAll('.hero[class*="scene--"]').length`), 1);
       assert.equal(await evaluate(`!!document.querySelector('.brand-mark')`), true);
+      if (name === 'kids') {
+        assert.equal(await evaluate(`!!document.querySelector('.hero.scene--playroom .playroom-stage')`), true);
+        assert.equal(await evaluate(`!!document.querySelector('.playroom-parade .playroom-toys')`), true);
+      }
       if (name === 'boutique') {
         await evaluate(`document.querySelector('[data-rail-next]').click(); true`);
         await delay(650);
@@ -236,7 +287,7 @@ async function checkBrowser(base, temp, env) {
       assert(narrowLayout.scroll <= narrowLayout.width, template + ' narrow overflow');
       await size(1280, 900);
       const custom = previews[name];
-      const audience = ['heritage','modern','electro','digital'].includes(name);
+      const audience = ['heritage','modern','electro','digital','kids'].includes(name);
       const art = (i, cover = false) => audience ? audienceIllustration(name, i, cover) : custom ? categoryIllustration(name, i, cover) : illustration(i, cover);
       const demo = { cover: art(0, true),
         images: Array.from({length: 6}, (_, i) => art(i)),
@@ -408,24 +459,136 @@ async function checkBrowser(base, temp, env) {
     await evaluate(`(()=>{const f=document.querySelector('[data-hp-form="store-report-response"]');f.elements.response.value='هذا توضيح اختباري من التاجر لفريق المنصة لمراجعة البلاغ.';f.requestSubmit();return true})()`);
     await until(`fetch('/api/merchant/store-reports').then(r=>r.json()).then(j=>j.reports[0]?.merchant_response.includes('توضيح اختباري'))`);
     console.log('PASS merchant response to store report');
-    const ownerCtx = await evaluate(`fetch('/api/auth/me').then(r=>r.json()).then(j=>({workspaceId:j.workspaceId,userId:j.user.id}))`);
-    const employee = await testDb.query('INSERT INTO users(email,password_hash) VALUES ($1,$2) RETURNING id',
-      ['browser-staff@example.test', auth.hashPassword('BrowserStaffExample123!')]);
-    await testDb.query('INSERT INTO workspace_members(workspace_id,user_id,role,permissions) VALUES ($1,$2,$3,$4)',
-      [ownerCtx.workspaceId, employee.rows[0].id, 'staff', JSON.stringify({ 'orders:write':false, 'orders:delete':false, 'settings:write':false, 'audit:read':false })]);
+
+    // Isolated multi-tenant fixture: ten separate workspaces, each on a
+    // distinct storefront composition. This database is disposable PGlite.
+    const templateCases = [
+      ['editorial-quiet', 'journal'], ['boutique-atelier', 'gallery'], ['catalog-clear', 'catalog'],
+      ['fashion-runway', 'lookbook'], ['beauty-studio', 'beauty'], ['tech-slate', 'slate'],
+      ['artisan-pantry', 'craft'], ['heritage-luxe', 'heritage'], ['modern-pro', 'business'],
+      ['electro-circuit', 'industrial']
+    ];
+    const fixtures = [];
+    for (let i = 0; i < templateCases.length; i++) {
+      const [template, scene] = templateCases[i];
+      const user = await testDb.query('INSERT INTO users(email,password_hash) VALUES($1,$2) RETURNING id',
+        [`sim-store-${i + 1}@example.test`, auth.hashPassword('FixtureOnlyPassword123!')]);
+      const workspace = await testDb.query('INSERT INTO workspaces(name) VALUES($1) RETURNING id', [`محاكاة متجر ${i + 1}`]);
+      await testDb.query("INSERT INTO workspace_members(workspace_id,user_id,role,permissions) VALUES($1,$2,'owner','{}')",
+        [workspace.rows[0].id, user.rows[0].id]);
+      const slug = `hares-sim-store-${String(i + 1).padStart(2, '0')}`;
+      await merchantData.saveStore(workspace.rows[0].id, {
+        name: `متجر محاكاة ${i + 1}`, slug, published: true, template,
+        description: `مساحة مستقلة لاختبار ${template}`
+      }, { create: true });
+      const productName = `منتج خاص بالمتجر ${String(i + 1).padStart(2, '0')}`;
+      const product = await merchantData.createMerchantProduct(workspace.rows[0].id,
+        { name: productName, price: 1000 + i * 100, stock: 5, active: true });
+      fixtures.push({ workspaceId: workspace.rows[0].id, slug, template, scene, productId: product.id, productName });
+    }
+    for (let i = 0; i < fixtures.length; i++) {
+      const store = fixtures[i];
+      const page = await fetch(base + '/s/' + store.slug);
+      const pageHtml = await page.text();
+      const csp = page.headers.get('content-security-policy') || '';
+      assert.equal(page.status, 200, `${store.slug} storefront status`);
+      assert(csp.includes("script-src 'self' 'nonce-"), `${store.slug} CSP nonce missing`);
+      assert(pageHtml.includes(`data-template="${store.template}"`), `${store.slug} template missing`);
+      assert(pageHtml.includes(`scene--${store.scene}`), `${store.slug} composition missing`);
+      assert(pageHtml.includes(store.productName), `${store.slug} product missing`);
+      for (let j = 0; j < fixtures.length; j++) {
+        if (i !== j) assert(!pageHtml.includes(fixtures[j].productName), `${store.slug} leaked ${fixtures[j].productName}`);
+      }
+      const ownProduct = await fetch(`${base}/api/store/${store.slug}/products/${store.productId}`);
+      assert.equal(ownProduct.status, 200, `${store.slug} own product API`);
+      const foreignProduct = await fetch(`${base}/api/store/${store.slug}/products/${fixtures[(i + 1) % fixtures.length].productId}`);
+      assert.equal(foreignProduct.status, 404, `${store.slug} cross-store product isolation`);
+    }
+    console.log('PASS ten isolated stores: unique workspace/product data, template server-rendering, nonce CSP and cross-store product denial');
+
+    await size(1280, 800);
+    for (const store of fixtures) {
+      await send('Page.navigate', { url: `${base}/s/${store.slug}` });
+      await until(`document.body.dataset.template===${JSON.stringify(store.template)} && !!document.querySelector('.hero.scene--${store.scene}') && !!document.querySelector('.hero .hero-inner')`);
+      const desktopStore = await evaluate(`(()=>({template:document.body.dataset.template,scene:document.querySelector('.hero').className,product:document.querySelector('.card-title')?.innerText,scroll:document.documentElement.scrollWidth,width:innerWidth,styles:[...document.querySelectorAll('link[rel="stylesheet"]')].some(x=>x.href.includes('store-scenes.css'))}))()`);
+      assert.equal(desktopStore.template, store.template);
+      assert(desktopStore.scene.includes(`scene--${store.scene}`));
+      assert.equal(desktopStore.product, store.productName);
+      assert(desktopStore.styles, `${store.slug} scene stylesheet missing`);
+      assert(desktopStore.scroll <= desktopStore.width, JSON.stringify(desktopStore));
+      await screenshot(`multi-store-${store.template}`);
+      await size(390, 844);
+      const mobileStore = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth,template:document.body.dataset.template})`);
+      assert.equal(mobileStore.template, store.template);
+      assert(mobileStore.scroll <= mobileStore.width, `${store.slug} mobile overflow ${JSON.stringify(mobileStore)}`);
+
+      await send('Page.navigate', { url: `${base}/s/${store.slug}/products/${store.productId}` });
+      await until(`document.body.dataset.template===${JSON.stringify(store.template)} && !!document.querySelector('.pdp h1')`);
+      assert.equal(await evaluate(`document.querySelector('.pdp h1').textContent`), store.productName);
+      const mobileProduct = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+      assert(mobileProduct.scroll <= mobileProduct.width, `${store.slug} mobile product overflow ${JSON.stringify(mobileProduct)}`);
+      await size(1280, 800);
+      const desktopProduct = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+      assert(desktopProduct.scroll <= desktopProduct.width, `${store.slug} desktop product overflow ${JSON.stringify(desktopProduct)}`);
+      console.log(`PASS template in browser: ${store.template} (${store.scene}), store and product page, desktop/mobile layout`);
+    }
+
+    // The product has eleven templates and the tenant simulation has ten
+    // concurrent stores; exercise the eleventh on one isolated fixture too.
+    const eleventh = fixtures[0];
+    await merchantData.saveStore(eleventh.workspaceId, { template: 'digital-workspace' });
+    await size(1280, 800);
+    await send('Page.navigate', { url: `${base}/s/${eleventh.slug}` });
+    await until(`document.body.dataset.template==='digital-workspace' && !!document.querySelector('.hero.scene--workspace .workspace-window')`);
+    assert.equal(await evaluate(`document.querySelector('.card-title')?.innerText`), eleventh.productName);
+    await screenshot('multi-store-digital-workspace');
+    await size(390, 844);
+    const digitalMobile = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+    assert(digitalMobile.scroll <= digitalMobile.width, `digital-workspace mobile overflow ${JSON.stringify(digitalMobile)}`);
+    await send('Page.navigate', { url: `${base}/s/${eleventh.slug}/products/${eleventh.productId}` });
+    await until(`document.body.dataset.template==='digital-workspace' && !!document.querySelector('.pdp h1')`);
+    assert.equal(await evaluate(`document.querySelector('.pdp h1').textContent`), eleventh.productName);
+    const digitalProductMobile = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+    assert(digitalProductMobile.scroll <= digitalProductMobile.width, `digital-workspace product mobile overflow ${JSON.stringify(digitalProductMobile)}`);
+    await size(1280, 800);
+    const digitalProductDesktop = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+    assert(digitalProductDesktop.scroll <= digitalProductDesktop.width, `digital-workspace product desktop overflow ${JSON.stringify(digitalProductDesktop)}`);
+    console.log('PASS template in browser: digital-workspace (workspace), store and product page, desktop/mobile layout');
+
+    const ownerCtx = await evaluate(`fetch('/api/auth/me').then(r=>r.json()).then(j=>({workspaceId:j.workspaceId,userId:j.user.id,publicKey:j.publicKey}))`);
+    const publicOrder = await fetch(base + '/api/public-order', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '198.51.100.123' }, body: JSON.stringify({ key: ownerCtx.publicKey, customer: 'Team UI Test', phone: '0551200199', wilaya: 'الجزائر', commune: 'باب الوادي', qty: 1 }) });
+    if (publicOrder.status !== 201) throw new Error('Could not create staff UI test order: ' + await publicOrder.text());
+    const pendingCode = (await publicOrder.json()).code;
+    const employee = await testDb.query('INSERT INTO users(email,password_hash) VALUES ($1,$2) RETURNING id', ['browser-staff@example.test', auth.hashPassword('BrowserStaffExample123!')]);
+    const viewer = await testDb.query('INSERT INTO users(email,password_hash) VALUES ($1,$2) RETURNING id', ['browser-viewer@example.test', auth.hashPassword('BrowserViewerExample123!')]);
+    await testDb.query('INSERT INTO workspace_members(workspace_id,user_id,role,permissions) VALUES ($1,$2,$3,$4),($1,$5,$6,$7)',
+      [ownerCtx.workspaceId, employee.rows[0].id, 'staff', JSON.stringify({ 'orders:write': true, 'orders:delete': false, 'settings:write': false, 'audit:read': false }), viewer.rows[0].id, 'readonly', '{}']);
+    const pendingId = await evaluate(`fetch('/api/merchant/orders?limit=100').then(r=>r.json()).then(j=>j.orders.find(o=>o.code===${JSON.stringify(pendingCode)})?.id)`);
+    assert(pendingId);
     await evaluate(`fetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})`);
+    await size(1280, 800);
     await send('Page.navigate', { url: base + '/team' });
-    await until(`!!document.querySelector('#authGate:not([hidden])')`);
-    await evaluate(`document.querySelector('#authIdentifier').value='browser-staff@example.test'; document.querySelector('#authPassword').value='BrowserStaffExample123!'; document.querySelector('#authSubmit').click(); true`);
-    await until(`!!document.querySelector('#app:not([hidden])') && document.body.dataset.workspaceRole==='staff'`);
-    await until(`!!document.querySelector('.nav-item[data-view="hares-store"]')`);
-    const staffSurface = await evaluate(`({title:document.querySelector('.brand-text strong').textContent,storeBuilder:getComputedStyle(document.querySelector('.nav-item[data-view="hares-store"]')).display,ownerValue:getComputedStyle(document.querySelector('.nav-item[data-view="value"]')).display,newOrder:getComputedStyle(document.querySelector('#btnNewOrderTop')).display,dir:document.documentElement.dir})`);
-    assert.equal(staffSurface.storeBuilder, 'none');
-    assert.equal(staffSurface.ownerValue, 'none');
-    assert.equal(staffSurface.newOrder, 'none');
-    assert.equal(staffSurface.title, 'فريق المتجر');
+    await until(`!!document.querySelector('#teamLogin:not([hidden])') && !!document.querySelector('#teamLoginForm')`);
+    assert.equal(await evaluate(`!!document.querySelector('#app')`), false);
+    await evaluate(`document.querySelector('#teamLoginForm [name="identifier"]').value='browser-staff@example.test'; document.querySelector('#teamLoginForm [name="password"]').value='BrowserStaffExample123!'; document.querySelector('#teamLoginForm button[type="submit"]').click(); true`);
+    await until(`!!document.querySelector('#teamShell:not([hidden])') && document.querySelector('#roleLabel').textContent==='موظف'`);
+    await until(`!!document.querySelector('[data-order="${pendingId}"]')`);
+    assert(await evaluate(`!!document.querySelector('[data-order="${pendingId}"] [data-confirm]')`));
     await screenshot('employee-ar-dashboard');
-    console.log('PASS staff gets a distinct workspace and sees only permitted actions', JSON.stringify(staffSurface));
+    await size(390, 844);
+    const employeeMobile = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+    assert(employeeMobile.scroll <= employeeMobile.width, JSON.stringify(employeeMobile));
+    await screenshot('employee-ar-mobile');
+    await evaluate(`document.querySelector('[data-order="${pendingId}"] [data-confirm]').click(); true`);
+    await until(`fetch('/api/merchant/orders?limit=100').then(r=>r.json()).then(j=>j.orders.find(o=>o.id===${JSON.stringify(pendingId)})?.status==='confirmed')`);
+    console.log('PASS independent staff app signs in, lists tenant orders, and confirms an order through authorized API');
+    await evaluate(`document.querySelector('#teamLogout').click(); true`);
+    await until(`!!document.querySelector('#teamLogin:not([hidden])')`);
+    await evaluate(`document.querySelector('#teamLoginForm [name="identifier"]').value='browser-viewer@example.test'; document.querySelector('#teamLoginForm [name="password"]').value='BrowserViewerExample123!'; document.querySelector('#teamLoginForm button[type="submit"]').click(); true`);
+    await until(`!!document.querySelector('#teamShell:not([hidden])') && document.querySelector('#roleLabel').textContent==='قراءة فقط'`);
+    await until(`!!document.querySelector('[data-order="${pendingId}"]')`);
+    assert.equal(await evaluate(`document.querySelectorAll('[data-confirm],[data-decline],[data-ready]').length`), 0);
+    console.log('PASS read-only staff surface hides state-changing actions');
   } finally {
     await testDb.pool.end().catch(() => {});
     if (ws) ws.close();

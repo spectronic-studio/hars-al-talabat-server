@@ -21,3 +21,8 @@ server/data/test-link.txt
 *.tmp
 *.tmp-*
 npm-debug.log*
+
+# Local legacy state and test links after flattening the server folder
+data/store.json
+data/test-link.txt
+

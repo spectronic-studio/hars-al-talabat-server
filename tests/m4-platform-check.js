@@ -1,7 +1,7 @@
 /* M4: آلة الحالات، أدوار المنصة المنفصلة، الشحن adapter، حدود الباقات */
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8787').replace(/\/$/, '');
-const { Client } = require('../server/node_modules/pg');
-const totp = require('../server/security/totp');
+const { Client } = require('../node_modules/pg');
+const totp = require('../security/totp');
 const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const PASS = 'M4-Pass-' + suffix + '!';
 const ssl = process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true };
@@ -24,7 +24,7 @@ async function api(path, { method = 'GET', body, cookie = '', headers = {} } = {
 (async () => {
   const db = new Client({ connectionString: process.env.DATABASE_URL, ssl });
   await db.connect();
-  const cookies = [], platformUsers = [];
+    const cookies = [], platformUsers = [];
   try {
     console.log('M4 على:', BASE);
     const regA = await api('/api/auth/register', { method: 'POST', body: { identifier: 'm4a-' + suffix + '@example.test', password: PASS, shopName: 'متجر A' } });
@@ -36,16 +36,17 @@ async function api(path, { method = 'GET', body, cookie = '', headers = {} } = {
 
     const adminEmail = 'm4adm-' + suffix + '@example.test';
     const agentEmail = 'm4agt-' + suffix + '@example.test';
-    const { hashPassword } = require('../server/auth');
+    const ownerEmail = 'm4own-' + suffix + '@example.test';
+    const { hashPassword } = require('../auth');
     const hash = hashPassword(PASS);
-    for (const [email, role] of [[adminEmail, 'platform_admin'], [agentEmail, 'confirmation_agent']]) {
+    for (const [email, role] of [[adminEmail, 'platform_admin'], [agentEmail, 'confirmation_agent'], [ownerEmail, 'platform_owner']]) {
       const u = await db.query(
         `INSERT INTO users(email, password_hash, status) VALUES ($1,$2,'active') RETURNING id`, [email, hash]
       );
       await db.query('INSERT INTO platform_roles(user_id, role) VALUES ($1,$2)', [u.rows[0].id, role]);
       platformUsers.push(u.rows[0].id);
     }
-    ok('تجهيز دوري المنصة في جدول منفصل', platformUsers.length === 2);
+    ok('تجهيز أدوار المنصة المنفصلة ومنها مالك محمي', platformUsers.length === 3);
 
     console.log('[فصل الجلسات والصلاحيات]');
     ok('جلسة التاجر لا تدخل لوحة المنصة', (await api('/api/platform/queue', { cookie: ckA })).status === 401);
@@ -67,7 +68,58 @@ async function api(path, { method = 'GET', body, cookie = '', headers = {} } = {
     const restoredAdminLogin = await api('/api/platform/login', { method: 'POST', body: { identifier: adminEmail, password: PASS } });
     hpA = 'hp_session=' + restoredAdminLogin.cookie;
     ok('مسؤول المنصة يستطيع الدخول مجدداً بعد إيقاف 2FA', restoredAdminLogin.status === 200 && !!restoredAdminLogin.cookie);
+    const ownerLogin = await api('/api/platform/login', { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.245' }, body: { identifier: ownerEmail, password: PASS } });
+    const hpO = 'hp_session=' + ownerLogin.cookie;
+    const ownerPage = await api('/owner');
+    const ownerSummary = await api('/api/platform/owner/summary', { cookie: hpO });
+    ok('دخول مالك المنصة وواجهته المنفصلة', ownerLogin.status === 200 && ownerLogin.data.role === 'platform_owner' && ownerPage.status === 200 && String(ownerPage.data).includes('مالك منصة HARES') && ownerSummary.status === 200);
+    ok('مسؤول التشغيل لا يصل إلى عمليات المالك الحساسة', (await api('/api/platform/owner/summary', { cookie: hpA })).status === 403);
+    const newPlatformAccount = await api('/api/platform/owner/accounts', { method: 'POST', cookie: hpO,
+      body: { email: 'm4created-' + suffix + '@example.test', password: PASS + 'A', role: 'confirmation_agent' } });
+    if (newPlatformAccount.data.account?.id) platformUsers.push(newPlatformAccount.data.account.id);
+    const protectedOwnerRole = await api('/api/platform/owner/accounts/' + platformUsers[2], { method: 'PATCH', cookie: hpO, body: { role: 'remove' } });
+    ok('مالك المنصة ينشئ حساب موظف ويظل دوره محمياً من الإزالة', newPlatformAccount.status === 201 && protectedOwnerRole.status === 409);
+    const maintenance = await api('/api/platform/owner/templates/tech-slate', { method: 'PATCH', cookie: hpO, body: { lifecycleStatus: 'maintenance' } });
+    const maintenanceCatalog = await api('/api/platform/templates', { cookie: hpO });
+    const restoredTemplate = await api('/api/platform/owner/templates/tech-slate', { method: 'PATCH', cookie: hpO, body: { lifecycleStatus: 'active' } });
+    ok('مالك المنصة يوقف القالب للصيانة ويعيده دون حذف سجلاته', maintenance.status === 200 &&
+      maintenanceCatalog.data.templates.find(t => t.code === 'tech-slate')?.lifecycle_status === 'maintenance' && restoredTemplate.status === 200);
+    const temporaryMerchant = await api('/api/auth/register', { method: 'POST', body: { identifier: 'm4purge-' + suffix + '@example.test', password: PASS, shopName: 'متجر للحذف الاختباري' } });
+    const ckC = 'og_session=' + temporaryMerchant.cookie; cookies.push(ckC);
+    const slugC = 'm4-purge-' + suffix;
+    const storeC = await api('/api/merchant/store', { method: 'POST', cookie: ckC, body: { name: 'متجر مؤقت', slug: slugC, published: true } });
+    const wsC = (await api('/api/auth/me', { cookie: ckC })).data.workspaceId;
+    const pausedC = await api('/api/platform/owner/workspaces/' + wsC + '/status', { method: 'PATCH', cookie: hpO, body: { action: 'pause', reason: 'اختبار إيقاف مساحة العمل' } });
+    const ownerPausedPublic = await api('/s/' + slugC);
+    const restoredC = await api('/api/platform/owner/workspaces/' + wsC + '/status', { method: 'PATCH', cookie: hpO, body: { action: 'restore', reason: '' } });
+    const badPurge = await api('/api/platform/owner/workspaces/' + wsC, { method: 'DELETE', cookie: hpO, body: { confirmSlug: 'wrong' } });
+    const purgedC = await api('/api/platform/owner/workspaces/' + wsC, { method: 'DELETE', cookie: hpO, body: { confirmSlug: slugC } });
+    const deletedWorkspace = await db.query('SELECT 1 FROM workspaces WHERE id=$1', [wsC]);
+    ok('إيقاف المتجر واستعادته وحذف مساحة عمل بتأكيد الرابط حرفياً', storeC.status === 201 && pausedC.status === 200 && ownerPausedPublic.status === 404 &&
+      restoredC.status === 200 && badPurge.status === 400 && purgedC.status === 200 && deletedWorkspace.rowCount === 0,
+      JSON.stringify({store:storeC.status,pause:pausedC.status,pauseError:pausedC.data?.error,public:ownerPausedPublic.status,restore:restoredC.status,badPurge:badPurge.status,purge:purgedC.status,workspaceStillExists:!!deletedWorkspace.rowCount}));
     ok('جلسة المنصة لا تدخل مسارات التاجر', (await api('/api/merchant/store', { cookie: hpA })).status === 401);
+    const templateCatalog = await api('/api/platform/templates', { cookie: hpA });
+    const starterTemplates = await api('/api/merchant/templates', { cookie: ckA });
+    const lockedTemplate = await api('/api/merchant/store', { method: 'POST', cookie: ckA,
+      body: { name: 'متجر مدفوع', slug: 'paid-template-' + suffix, template: 'heritage-luxe', published: true } });
+    const noPricePurchase = await api('/api/merchant/templates/heritage-luxe/purchase', { method: 'POST', cookie: ckA, body: {} });
+    const configuredPrice = await api('/api/platform/templates/heritage-luxe', { method: 'PATCH', cookie: hpA,
+      body: { priceDzd: 5000, purchasable: true } });
+    const purchase = await api('/api/merchant/templates/heritage-luxe/purchase', { method: 'POST', cookie: ckA, body: {} });
+    const duplicatePurchase = await api('/api/merchant/templates/heritage-luxe/purchase', { method: 'POST', cookie: ckA, body: {} });
+    const pendingTemplates = await api('/api/platform/template-purchases', { cookie: hpA });
+    const missingReference = await api('/api/platform/template-purchases/' + purchase.data.purchase?.id + '/approve', { method: 'POST', cookie: hpA, body: {} });
+    const approvedTemplate = await api('/api/platform/template-purchases/' + purchase.data.purchase?.id + '/approve', { method: 'POST', cookie: hpA,
+      body: { reference: 'TEMPLATE-M18-' + suffix } });
+    const ownedTemplates = await api('/api/merchant/templates', { cookie: ckA });
+    ok('ثلاثة قوالب أساسية ظاهرة والمميزة مقفلة للخطة الأساسية', templateCatalog.status === 200 && templateCatalog.data.templates.length === 9 &&
+      starterTemplates.status === 200 && starterTemplates.data.templates.filter(t => t.tier === 'basic' && t.available).length === 3 &&
+      starterTemplates.data.templates.filter(t => t.tier === 'premium' && !t.available).length === 9 && lockedTemplate.status === 403);
+    ok('طلب القالب الفردي يتطلب سعراً مفعّلاً ويمنع التكرار', noPricePurchase.status === 409 && configuredPrice.status === 200 &&
+      purchase.status === 201 && duplicatePurchase.status === 409 && pendingTemplates.data.purchases.some(x => x.id === purchase.data.purchase.id));
+    ok('اعتماد القالب المدفوع يتطلب مرجع دفع ويمنح مساحة العمل الاستحقاق', missingReference.status === 400 && approvedTemplate.status === 200 &&
+      ownedTemplates.data.templates.find(t => t.code === 'heritage-luxe')?.owned === true);
     const lG = await api('/api/platform/login', { method: 'POST', body: { identifier: agentEmail, password: PASS } });
     const hpG = 'hp_session=' + lG.cookie;
     ok('دخول confirmation_agent', lG.status === 200 && lG.data.role === 'confirmation_agent');
@@ -77,18 +129,28 @@ async function api(path, { method = 'GET', body, cookie = '', headers = {} } = {
     ok('confirmation_agent لا ينشئ شحنات', (await api('/api/platform/shipments', { method: 'POST', cookie: hpG, body: {} })).status === 403);
     ok('كلمة مرور خاطئة → 401', (await api('/api/platform/login', { method: 'POST', body: { identifier: adminEmail, password: 'wrong' } })).status === 401);
     const adminHtml = await api('/admin');
+    const ownerReportsPage = await api('/owner/reports');
     const adminCsp = adminHtml.headers.get('content-security-policy') || '';
     const adminScriptPolicy = adminCsp.match(/script-src ([^;]+)/)?.[1] || '';
     const adminNonce = adminScriptPolicy.match(/'nonce-([^']+)'/)?.[1] || '';
     const adminInline = [...String(adminHtml.data).matchAll(/<script\b(?![^>]*\bsrc\s*=)[^>]*>/gi)].map(m => m[0]);
     ok('صفحة /admin توقع سكربتاتها المضمنة وتمنع unsafe-inline', adminHtml.status === 200 && !!adminNonce && !adminScriptPolicy.includes('unsafe-inline') && adminInline.length > 0 && adminInline.every(tag => tag.includes(`nonce="${adminNonce}"`)));
+    ok('لوحة المنصة تحتوي إدارة أسعار القوالب ومراجعة مشترياتها ومزايا الباقات', String(adminHtml.data).includes('data-t="templates"') &&
+      String(adminHtml.data).includes('templateCatalog') && String(adminHtml.data).includes('templatePurchaseBody') &&
+      String(adminHtml.data).includes('premiumTemplates') && String(adminHtml.data).includes('advancedProductPages'));
+    ok('صفحة مالك مخصصة لمراجعة البلاغات والفلاتر والإجراء', ownerReportsPage.status === 200 &&
+      String(ownerReportsPage.data).includes('مراجعة بلاغات المتاجر') && String(ownerReportsPage.data).includes('data-filter="new"') &&
+      String(ownerReportsPage.data).includes('/api/platform/store-reports'));
 
     console.log('[الهوية والمتجر والطلب]');
     const slug = 'm4-' + suffix;
-    const st = await api('/api/merchant/store', { method: 'POST', body: { name: 'متجر M4', slug, published: true }, cookie: ckA });
+    const st = await api('/api/merchant/store', { method: 'POST', body: { name: 'متجر M4', slug, template: 'heritage-luxe', published: true }, cookie: ckA });
     ok('إنشاء متجر A', st.status === 201, JSON.stringify(st.data));
-    const p = await api('/api/merchant/products', { method: 'POST', body: { name: 'حقيبة', price: 2500, stock: 6, slug: 'bag' }, cookie: ckA });
+    const p = await api('/api/merchant/products', { method: 'POST', body: { name: 'حقيبة', price: 2500, stock: 6, slug: 'bag', pageStyle: 'technical' }, cookie: ckA });
     const pid = p.data.product.id;
+    const premiumProductPage = await api('/s/' + slug + '/products/' + pid);
+    ok('القالب المملوك يفتح خيارات صفحة المنتج المميزة', p.status === 201 && p.data.product.raw_json.pageStyle === 'technical' &&
+      premiumProductPage.status === 200 && premiumProductPage.data.includes('data-product-layout="technical"'));
     const ord = await api('/api/store/' + slug + '/orders', { method: 'POST', body: {
       items: [{ productId: pid, qty: 2 }], customer: 'زبون M4', phone: '0550102030',
       wilaya: 'الجزائر', commune: 'الجزائر الوسطى', idempotencyKey: 'm4-' + suffix
@@ -152,6 +214,7 @@ async function api(path, { method = 'GET', body, cookie = '', headers = {} } = {
     ok('الإدارة تستطيع رفض طلب الاشتراك المعلق', cancelled.status === 200);
     const publicReport = await api('/api/store/' + slug + '/report', { method: 'POST', body: { category: 'fraud', details: 'اختبار بلاغ يشتمل على تفاصيل كافية لمراجعة الحالة.' } });
     const reportList = await api('/api/platform/store-reports', { cookie: hpA });
+    const ownerReportList = await api('/api/platform/store-reports?status=new', { cookie: hpO });
     const reportId = reportList.data.reports.find(r => r.submitted_slug === slug)?.id;
     const noPauseReason = await api('/api/platform/store-reports/' + reportId, { method: 'PATCH', body: { status: 'actioned', storeAction: 'pause' }, cookie: hpA });
     const paused = await api('/api/platform/store-reports/' + reportId, { method: 'PATCH', body: { status: 'actioned', storeAction: 'pause', note: 'إيقاف مؤقت لمراجعة البلاغ الموثق.' }, cookie: hpA });
@@ -162,6 +225,7 @@ async function api(path, { method = 'GET', body, cookie = '', headers = {} } = {
     await api('/api/merchant/store', { method: 'PATCH', body: { published: true }, cookie: ckA });
     const republished = await api('/s/' + slug);
     ok('بلاغ عام محدود ومتاح للإدارة دون كشف هوية المبلّغ', publicReport.status === 201 && reportId && reportList.status === 200 && reportList.data.reports.some(r => r.id === reportId));
+    ok('مالك المنصة يستطيع مراجعة البلاغات من مساحة المالك مع تصفية الحالة', ownerReportList.status === 200 && ownerReportList.data.reports.some(r => r.id === reportId));
     ok('الإيقاف المؤقت يتطلب سبباً ثم يمنع عرض المتجر', noPauseReason.status === 400 && paused.status === 200 && pausedPublic.status === 404);
     ok('رد التاجر معزول ويمكن استعادة النشر يدوياً', merchantReply.status === 200 && tenantLeak.status === 404 && restored.status === 200 && republished.status === 200);
     const slugB = 'm4b-' + suffix;

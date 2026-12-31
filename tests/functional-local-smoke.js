@@ -50,24 +50,27 @@ async function main() {
   const releasePreflight = spawnSync(process.execPath, ['tests/release-preflight-check.js'], { cwd: root, encoding: 'utf8', windowsHide: true });
   if (releasePreflight.status !== 0) throw new Error('Release preflight check failed: ' + (releasePreflight.stderr || releasePreflight.stdout));
   console.log(releasePreflight.stdout.trim());
+  const ownerPage = spawnSync(process.execPath, ['tests/platform-owner-page-check.js'], { cwd: root, encoding: 'utf8', windowsHide: true });
+  if (ownerPage.status !== 0) throw new Error('Platform owner page failed: ' + (ownerPage.stderr || ownerPage.stdout));
+  console.log(ownerPage.stdout.trim());
   const env = { ...process.env, DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`, PGSSLMODE: 'disable', PGPOOL_MAX: '1', PGSCHEMA: ' ', HOST: '127.0.0.1', PORT: String(appPort), COOKIE_SECURE: 'false', HARES_PROXY_IP_HEADER: 'x-forwarded-for', HARES_CONNECTION_KEY: crypto.randomBytes(32).toString('hex'), HARES_BACKUP_KEY: crypto.randomBytes(32).toString('hex'), HARES_PUBLIC_ORIGIN: `http://127.0.0.1:${appPort}` };
   const cli = path.join(root, 'dev-db/node_modules/@electric-sql/pglite-socket/dist/scripts/server.js');
   const db = launch([cli, `--db=${path.join(temp, 'db')}`, `--port=${dbPort}`, '--host=127.0.0.1', '--max-connections=10', '-e', 'pgcrypto'], path.join(root, 'dev-db'), env);
   await waitPort(dbPort, db);
-  const migration = spawnSync(process.execPath, ['db/migrate.js'], { cwd: path.join(root, 'server'), env, encoding: 'utf8', timeout: 60000, windowsHide: true });
+  const migration = spawnSync(process.execPath, ['db/migrate.js'], { cwd: root, env, encoding: 'utf8', timeout: 60000, windowsHide: true });
   if (migration.status !== 0) throw new Error('Migration failed: ' + (migration.stderr || migration.error?.message || 'unknown'));
   console.log('PASS fresh local schema migration');
-  const repeat = spawnSync(process.execPath, ['db/migrate.js'], { cwd: path.join(root, 'server'), env, encoding: 'utf8', timeout: 60000, windowsHide: true });
+  const repeat = spawnSync(process.execPath, ['db/migrate.js'], { cwd: root, env, encoding: 'utf8', timeout: 60000, windowsHide: true });
   if (repeat.status !== 0) throw new Error('Repeat migration failed: ' + (repeat.stderr || repeat.error?.message || 'unknown'));
   console.log('PASS repeat local schema migration');
   const retention = spawnSync(process.execPath, ['tests/retention-check.js'], { cwd: root, env, encoding: 'utf8', timeout: 30000, windowsHide: true });
   if (retention.status !== 0) throw new Error('Session retention check failed: ' + (retention.stderr || retention.error?.message || retention.stdout));
   console.log(retention.stdout.trim());
-  const preflight = spawnSync(process.execPath, ['scripts/release-preflight.js'], { cwd: path.join(root, 'server'),
+  const preflight = spawnSync(process.execPath, ['scripts/release-preflight.js'], { cwd: root,
     env: { ...env, HARES_RELEASE_TARGET: 'staging' }, encoding: 'utf8', timeout: 30000, windowsHide: true });
   if (preflight.status !== 0) throw new Error('Staging preflight failed: ' + (preflight.stderr || preflight.stdout || 'unknown'));
   console.log(preflight.stdout.trim());
-  const app = launch(['server.js'], path.join(root, 'server'), env);
+  const app = launch(['server.js'], root, env);
   await waitPort(appPort, app);
   const base = `http://127.0.0.1:${appPort}`;
   let cookie = '';
@@ -84,16 +87,39 @@ async function main() {
   if (!cookie) throw new Error('Registration did not establish a session');
   console.log('PASS merchant registration');
   await request('/api/merchant/store', 'POST', { name: 'Smoke Store', slug: 'smoke-store', published: true });
-  for (const template of ['editorial-quiet', 'boutique-atelier', 'catalog-clear', 'fashion-runway', 'beauty-studio', 'tech-slate', 'artisan-pantry', 'heritage-luxe', 'modern-pro', 'electro-circuit', 'digital-workspace']) {
+  // The template cycle intentionally exercises all paid themes; grant Pro only
+  // inside this disposable local test database, never in application code.
+  const testDb = new (require('../node_modules/pg').Client)({ connectionString: env.DATABASE_URL, ssl: false });
+  await testDb.connect();
+  const workspace = (await request('/api/auth/me')).data.workspaceId;
+  const pro = await testDb.query("SELECT id FROM plans WHERE code='pro'");
+  if (!pro.rowCount) throw new Error('Local Pro plan seed is missing');
+  await testDb.query("INSERT INTO subscriptions(workspace_id,plan_id,status,period_start,period_end,usage_count,usage_reset_at) VALUES($1,$2,'active',now(),now()+interval '1 month',0,date_trunc('month',now())) ON CONFLICT(workspace_id) DO UPDATE SET plan_id=EXCLUDED.plan_id,status='active',period_start=EXCLUDED.period_start,period_end=EXCLUDED.period_end", [workspace, pro.rows[0].id]);
+  await testDb.end();
+  const access = await request('/api/merchant/templates');
+  if (!access.data.plan.features.premium_templates) throw new Error('Disposable Pro test entitlement was not applied: ' + JSON.stringify(access.data.plan));
+  const templateScenes = require('../storefront-scenes').SCENES;
+  const sceneCss = fs.readFileSync(path.join(root, 'static', 'store-scenes.css'), 'utf8');
+  for (const template of ['editorial-quiet', 'boutique-atelier', 'catalog-clear', 'fashion-runway', 'beauty-studio', 'tech-slate', 'artisan-pantry', 'heritage-luxe', 'modern-pro', 'electro-circuit', 'digital-workspace', 'playroom-kids']) {
     await request('/api/merchant/store', 'PATCH', { template, sections: { design: { density: 'spacious', imageRatio: 'square', headline: 'Maison Test', coverPosition: 'right', radiusPx: 0, heroPx: 420, motion: 'off', glass: 'off' } } });
     const rendered = await request('/s/smoke-store');
-    if (!rendered.data.includes('data-template="' + template + '"') || !rendered.data.includes('data-image-ratio="square"') || !rendered.data.includes('<h1>Maison Test</h1>') || !rendered.data.includes('data-cover-position="right"') || !rendered.data.includes('--custom-radius:0px') || !rendered.data.includes('data-motion="off"')) throw new Error('Template rendering mismatch: ' + template);
+    const renderChecks = ['data-template="' + template + '"', 'data-image-ratio="square"', '<h1>Maison Test</h1>', 'data-cover-position="right"', '--custom-radius:0px', 'data-motion="off"'];
+    if (renderChecks.some(check => !rendered.data.includes(check))) throw new Error('Template rendering mismatch: ' + template + ' missing ' + renderChecks.filter(check => !rendered.data.includes(check)).join(', '));
+    const scene = templateScenes[template]?.key;
+    if (!scene || !rendered.data.includes('scene--' + scene) || !sceneCss.includes('data-template="' + template + '"')) {
+      throw new Error('Template identity/layout styling missing: ' + template + ' (' + scene + ')');
+    }
   }
   await request('/api/merchant/store', 'PATCH', { sections: { hidden: ['announcement'] } });
   const customized = await request('/api/merchant/store');
-  if (customized.data.store.template !== 'digital-workspace' || customized.data.store.sections.design.density !== 'spacious') throw new Error('Design settings were not retained');
+  if (customized.data.store.template !== 'playroom-kids' || customized.data.store.sections.design.density !== 'spacious') throw new Error('Design settings were not retained');
   await request('/api/merchant/store', 'PATCH', { template: 'editorial-quiet', sections: { hidden: [] } });
-  console.log('PASS eleven templates and detailed design settings persistence');
+  console.log('PASS twelve templates and detailed design settings persistence');
+  const resetPlanDb = new (require('../node_modules/pg').Client)({ connectionString: env.DATABASE_URL, ssl: false });
+  await resetPlanDb.connect();
+  const freePlan = await resetPlanDb.query("SELECT id FROM plans WHERE code='free'");
+  await resetPlanDb.query("UPDATE subscriptions SET plan_id=$2,status='active',period_start=NULL,period_end=NULL WHERE workspace_id=$1", [workspace, freePlan.rows[0].id]);
+  await resetPlanDb.end();
   const product = await request('/api/merchant/products', 'POST', { name: 'Test product', price: 1200, stock: 5, active: true });
   const id = product.data.product.id;
   console.log('PASS store and product creation');
@@ -235,7 +261,7 @@ async function main() {
   if (subscriptions.status !== 0) throw new Error('Subscription lifecycle failed: ' + (subscriptions.stderr || subscriptions.error?.message));
   console.log(subscriptions.stdout.trim());
   await new Promise(resolve => { app.child.once('exit', resolve); app.child.kill(); });
-  const restarted = launch(['server.js'], path.join(root, 'server'), env);
+  const restarted = launch(['server.js'], root, env);
   await waitPort(appPort, restarted);
   const persisted = await request('/api/merchant/orders');
   if (!persisted.data.orders.some(o => o.code === order.data.code && o.status === 'returned')) throw new Error('Order missing after restart');
@@ -266,13 +292,13 @@ async function main() {
   console.log(accountSecurity.stdout.trim());
   const backup = path.join(temp, 'backup.json');
   for (const [script, label] of [['scripts/backup.js', 'logical backup'], ['scripts/restore-check.js', 'restore comparison']]) {
-    const result = spawnSync(process.execPath, [script, backup], { cwd: path.join(root, 'server'), env, encoding: 'utf8', timeout: 60000, windowsHide: true });
+    const result = spawnSync(process.execPath, [script, backup], { cwd: root, env, encoding: 'utf8', timeout: 60000, windowsHide: true });
     if (result.status !== 0) throw new Error(label + ' failed: ' + (result.stderr || result.error?.message || result.stdout || 'unknown'));
     console.log('PASS ' + label);
   }
   const secondPort = await freePort();
   const secondEnv = { ...env, PORT: String(secondPort), HARES_PUBLIC_ORIGIN: `http://127.0.0.1:${secondPort}` };
-  const second = launch(['server.js'], path.join(root, 'server'), secondEnv);
+  const second = launch(['server.js'], root, secondEnv);
   await waitPort(secondPort, second);
   let shared429 = false;
   for (let i = 0; i < 91; i++) {

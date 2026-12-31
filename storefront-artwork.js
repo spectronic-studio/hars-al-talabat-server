@@ -89,7 +89,12 @@ function sceneArtwork(scene) {
       <path d="M144 210h88m-88 28h65m-65 28h78" stroke="var(--color-accent)" stroke-width="8" stroke-linecap="round"/>
       <rect x="298" y="180" width="405" height="175" rx="10" fill="url(#metal)"/>
       <path d="M320 317l66-60 57 33 82-78 65 55 86-61" fill="none" stroke="var(--color-surface)" stroke-width="5"/>
-      <g fill="var(--color-accent)" opacity=".7"><rect x="299" y="380" width="120" height="68" rx="8"/><rect x="440" y="380" width="120" height="68" rx="8"/><rect x="581" y="380" width="120" height="68" rx="8"/></g>`
+      <g fill="var(--color-accent)" opacity=".7"><rect x="299" y="380" width="120" height="68" rx="8"/><rect x="440" y="380" width="120" height="68" rx="8"/><rect x="581" y="380" width="120" height="68" rx="8"/></g>`,
+    playroom: `
+      <path fill="url(#soft)" d="M0 0h900v600H0z"/><circle cx="725" cy="120" r="64" fill="var(--color-accent)" opacity=".7"/>
+      <path d="M0 435q180-75 380 0t520-12v177H0z" fill="var(--color-surface)" opacity=".8"/>
+      <g stroke="var(--color-primary)" stroke-width="5" stroke-linejoin="round"><path d="M180 340l115-130 115 130v135H180z" fill="var(--color-accent)"/><path d="M410 390h205v120H410z" fill="url(#metal)"/><path d="M410 390l55-67h95l55 67" fill="var(--color-surface)"/><circle cx="515" cy="430" r="21" fill="var(--color-primary)"/><circle cx="570" cy="430" r="21" fill="var(--color-primary)"/><path d="M705 280l21 48 52 7-38 36 9 52-44-25-46 25 9-52-38-36 52-7z" fill="var(--color-surface)"/></g>
+      <g fill="var(--color-primary)" opacity=".65"><circle cx="117" cy="175" r="9"/><circle cx="660" cy="215" r="7"/><circle cx="330" cy="135" r="6"/><path d="M95 285l9 20 21 3-15 14 4 21-19-10-19 10 4-21-15-14 21-3z"/></g>`
   };
   const art = shapes[scene] || shapes.journal;
   return `<div class="hero-art scene-art" aria-hidden="true"><svg viewBox="0 0 900 600" preserveAspectRatio="xMidYMid slice" focusable="false">

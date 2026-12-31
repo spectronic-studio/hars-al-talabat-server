@@ -68,6 +68,9 @@ function sig(rows) {
     await client.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m15.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m16.sql'), 'utf8'));
     await client.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m17.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m18.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m19.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m20.sql'), 'utf8'));
     // تفريغ بيانات البذور داخل المخطط المعزول قبل استعادة النسخة 1:1
     const tabList = require('../db/tables');
     await client.query('TRUNCATE ' + tabList.map(ident).join(', ') + ' RESTART IDENTITY CASCADE');

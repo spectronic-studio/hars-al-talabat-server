@@ -6,6 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "build": "node build.js",
     "migrate": "node db/migrate.js",
     "setup:app-role": "node db/setup-app-role.js",
     "backup": "node scripts/backup.js",
@@ -13,9 +14,10 @@
     "retention": "node scripts/retention.js",
     "release:preflight": "node scripts/release-preflight.js",
     "restore:check": "node scripts/restore-check.js",
-    "test:phase1": "node ../tests/phase1-acceptance.js",
-    "test:local": "node ../tests/functional-local-smoke.js",
-    "test:security": "node ../tests/client-ip-check.js && node ../tests/backup-crypto-check.js && node ../tests/password-hash-check.js && node ../tests/totp-check.js && node ../tests/release-preflight-check.js"
+    "owner:bootstrap": "node scripts/bootstrap-platform-owner.js",
+    "test:phase1": "node tests/phase1-acceptance.js",
+    "test:local": "node tests/functional-local-smoke.js",
+    "test:security": "node tests/client-ip-check.js && node tests/backup-crypto-check.js && node tests/password-hash-check.js && node tests/totp-check.js && node tests/release-preflight-check.js"
   },
   "engines": {
     "node": ">=18"

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
-const { clientIp } = require('../server/client-ip');
-const { cookieValue } = require('../server/auth');
+const { clientIp } = require('../client-ip');
+const { cookieValue } = require('../auth');
 
 const req = { socket: { remoteAddress: '::ffff:127.0.0.1' }, headers: {
   'cf-connecting-ip': '203.0.113.10', 'x-real-ip': '203.0.113.11', 'x-forwarded-for': '192.0.2.99, 203.0.113.12'

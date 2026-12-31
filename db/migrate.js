@@ -19,6 +19,9 @@ const M14_VERSION = '2026-12-30-m14-campaign-landings';
 const M15_VERSION = '2026-12-30-m15-campaign-costs';
 const M16_VERSION = '2026-12-30-m16-store-reports';
 const M17_VERSION = '2027-01-03-m17-account-security-shared-ratelimits';
+const M18_VERSION = '2027-01-03-m18-template-entitlements';
+const M19_VERSION = '2027-01-04-m19-platform-owner-controls';
+const M20_VERSION = '2027-01-05-m20-kids-template';
 const SCHEMA_FILE = path.join(__dirname, 'schema.sql');
 const ADDITIVE_FILE = path.join(__dirname, 'schema-additive.sql');
 const M4_FILE = path.join(__dirname, 'schema-m4.sql');
@@ -35,6 +38,9 @@ const M14_FILE = path.join(__dirname, 'schema-m14.sql');
 const M15_FILE = path.join(__dirname, 'schema-m15.sql');
 const M16_FILE = path.join(__dirname, 'schema-m16.sql');
 const M17_FILE = path.join(__dirname, 'schema-m17.sql');
+const M18_FILE = path.join(__dirname, 'schema-m18.sql');
+const M19_FILE = path.join(__dirname, 'schema-m19.sql');
+const M20_FILE = path.join(__dirname, 'schema-m20.sql');
 
 // فحص للقراءة فقط عند إقلاع التطبيق: التطبيق لا يملك صلاحية تنفيذ DDL.
 // تطبيق المخطط يتم يدوياً بحساب المالك عبر `node db/migrate.js`.
@@ -145,6 +151,24 @@ async function assertM17Schema() {
   if (!v.rowCount) throw new Error('ترحيل M17 غير مطبق؛ شغّل db/migrate.js');
   return true;
 }
+async function assertM18Schema() {
+  await assertM17Schema();
+  const v = await query('SELECT 1 FROM schema_migrations WHERE version=$1', [M18_VERSION]);
+  if (!v.rowCount) throw new Error('ترحيل M18 غير مطبق؛ شغّل db/migrate.js');
+  return true;
+}
+async function assertM19Schema() {
+  await assertM18Schema();
+  const v = await query('SELECT 1 FROM schema_migrations WHERE version=$1', [M19_VERSION]);
+  if (!v.rowCount) throw new Error('ترحيل M19 غير مطبق؛ شغّل db/migrate.js');
+  return true;
+}
+async function assertM20Schema() {
+  await assertM19Schema();
+  const v = await query('SELECT 1 FROM schema_migrations WHERE version=$1', [M20_VERSION]);
+  if (!v.rowCount) throw new Error('ترحيل M20 غير مطبق؛ شغّل db/migrate.js');
+  return true;
+}
 
 async function migrate() {
   const sch = String(process.env.PGSCHEMA || '').trim();
@@ -169,6 +193,9 @@ async function migrate() {
   const m15Sql = fs.readFileSync(M15_FILE, 'utf8');
   const m16Sql = fs.readFileSync(M16_FILE, 'utf8');
   const m17Sql = fs.readFileSync(M17_FILE, 'utf8');
+  const m18Sql = fs.readFileSync(M18_FILE, 'utf8');
+  const m19Sql = fs.readFileSync(M19_FILE, 'utf8');
+  const m20Sql = fs.readFileSync(M20_FILE, 'utf8');
   await withTx(async client => {
     await client.query('SELECT 1');
     // CREATE EXTENSION قد لا يعمل داخل معاملة على بعض الإصدارات؛ نفّذه خارجها عند الحاجة
@@ -214,6 +241,21 @@ async function migrate() {
     await client.query('INSERT INTO schema_migrations(version) VALUES ($1) ON CONFLICT DO NOTHING', [M16_VERSION]);
     await client.query(m17Sql);
     await client.query('INSERT INTO schema_migrations(version) VALUES ($1) ON CONFLICT DO NOTHING', [M17_VERSION]);
+    const m18Exists = await client.query('SELECT 1 FROM schema_migrations WHERE version=$1', [M18_VERSION]);
+    if (!m18Exists.rowCount) {
+      await client.query(m18Sql);
+      await client.query('INSERT INTO schema_migrations(version) VALUES ($1)', [M18_VERSION]);
+    }
+    const m19Exists = await client.query('SELECT 1 FROM schema_migrations WHERE version=$1', [M19_VERSION]);
+    if (!m19Exists.rowCount) {
+      await client.query(m19Sql);
+      await client.query('INSERT INTO schema_migrations(version) VALUES ($1)', [M19_VERSION]);
+    }
+    const m20Exists = await client.query('SELECT 1 FROM schema_migrations WHERE version=$1', [M20_VERSION]);
+    if (!m20Exists.rowCount) {
+      await client.query(m20Sql);
+      await client.query('INSERT INTO schema_migrations(version) VALUES ($1)', [M20_VERSION]);
+    }
   });
 }
 
@@ -223,7 +265,7 @@ if (require.main === module) {
       // pgcrypto يوفّر gen_random_uuid() في PG < 13؛ في PG 13+ مدمج
       await query('CREATE EXTENSION IF NOT EXISTS pgcrypto').catch(() => {});
       await migrate();
-      console.log('تم تطبيق المخطط بنجاح حتى:', M17_VERSION);
+      console.log('تم تطبيق المخطط بنجاح حتى:', M19_VERSION);
       await pool.end();
     } catch (err) {
       console.error('فشل الترحيل:', err.message);
@@ -232,4 +274,4 @@ if (require.main === module) {
   })();
 }
 
-module.exports = { migrate, assertSchema, assertAdditiveSchema, assertM4Schema, assertM5Schema, assertM6Schema, assertM7Schema, assertM8Schema, assertM9Schema, assertM10Schema, assertM11Schema, assertM12Schema, assertM13Schema, assertM14Schema, assertM15Schema, assertM16Schema, assertM17Schema, VERSION, ADDITIVE_VERSION, M4_VERSION, M5_VERSION, M6_VERSION, M7_VERSION, M8_VERSION, M9_VERSION, M10_VERSION, M11_VERSION, M12_VERSION, M13_VERSION, M14_VERSION, M15_VERSION, M16_VERSION, M17_VERSION };
+module.exports = { migrate, assertSchema, assertAdditiveSchema, assertM4Schema, assertM5Schema, assertM6Schema, assertM7Schema, assertM8Schema, assertM9Schema, assertM10Schema, assertM11Schema, assertM12Schema, assertM13Schema, assertM14Schema, assertM15Schema, assertM16Schema, assertM17Schema, assertM18Schema, assertM19Schema, assertM20Schema, VERSION, ADDITIVE_VERSION, M4_VERSION, M5_VERSION, M6_VERSION, M7_VERSION, M8_VERSION, M9_VERSION, M10_VERSION, M11_VERSION, M12_VERSION, M13_VERSION, M14_VERSION, M15_VERSION, M16_VERSION, M17_VERSION, M18_VERSION, M19_VERSION, M20_VERSION };

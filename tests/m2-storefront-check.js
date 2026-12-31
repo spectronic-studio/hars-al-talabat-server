@@ -1,8 +1,8 @@
 /* M2: محرك المتجر — قالب، سلة متعددة، تحقق خادمي، خصم ذري، idempotency، تتبع
    تشغيل: BASE_URL=http://127.0.0.1:8787 DATABASE_URL=... PGSSLMODE=disable node tests/m2-storefront-check.js */
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8787').replace(/\/$/, '');
-const { Client } = require('../server/node_modules/pg');
-const sd = require('../server/db/store-data');
+const { Client } = require('../node_modules/pg');
+const sd = require('../db/store-data');
 const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const PASS = 'M2-Pass-' + suffix + '!';
 const ssl = process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true };

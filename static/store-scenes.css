@@ -296,6 +296,30 @@ body[data-template][data-hero-size="immersive"] .hero:not(.scene--gallery) .hero
 body[data-template][data-hero-size="compact"] .hero.scene--gallery .hero-inner { min-height: 320px; }
 body[data-template][data-hero-size="standard"] .hero.scene--gallery .hero-inner { min-height: 460px; }
 body[data-template][data-hero-size="immersive"] .hero.scene--gallery .hero-inner { min-height: min(78vh, 800px); }
+
+/* Premium product page compositions, selected per product by an entitled merchant. */
+.pdp--gallery .pdp-gallery { align-self: stretch; padding: clamp(.75rem, 2vw, 1.4rem); border: 1px solid var(--color-border); border-radius: 20px; background: color-mix(in srgb, var(--color-surface) 92%, var(--color-accent)); }
+.pdp--gallery .pdp-media { min-height: clamp(340px, 48vw, 650px); border-radius: 14px; background: var(--color-background); perspective: 1200px; }
+.pdp--gallery #pdp-main-image { transition: transform .38s cubic-bezier(.2,.75,.25,1), filter .38s ease; transform: translateZ(0); }
+.pdp--gallery .pdp-thumbnails button { border-radius: 12px; transition: transform .2s ease, border-color .2s ease; }
+.pdp--gallery .pdp-thumbnails button:hover { transform: translateY(-3px); border-color: var(--color-primary); }
+.pdp--editorial .pdp-info { align-self: center; padding: clamp(1.25rem, 4vw, 3.5rem); border-inline-start: 1px solid var(--color-border); }
+.pdp--editorial .pdp-info h1 { max-width: 12ch; font: 500 clamp(2.3rem, 5vw, 4.5rem)/1.08 Georgia, "Times New Roman", serif; letter-spacing: -.035em; }
+.pdp--editorial .pdp-desc { max-width: 55ch; font-size: 1.05rem; line-height: 1.9; }
+.pdp--technical .pdp-info { padding: clamp(1rem, 3vw, 2rem); border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); box-shadow: 0 18px 50px color-mix(in srgb, var(--color-primary) 10%, transparent); }
+.pdp--technical .pdp-info h1 { font-size: clamp(1.7rem, 3vw, 2.8rem); font-weight: 760; letter-spacing: -.03em; }
+.pdp--technical .pdp-price { display: inline-flex; padding: .55rem .8rem; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-background); }
+.pdp--technical .pdp-variants { padding: 1rem; border: 1px solid var(--color-border); border-radius: 10px; background: color-mix(in srgb, var(--color-background) 65%, var(--color-surface)); }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .pdp--gallery .pdp-media:hover #pdp-main-image { transform: rotateY(-2deg) rotateX(1deg) scale(1.012); filter: saturate(1.06); }
+}
+@media (max-width:700px) {
+  .pdp--gallery .pdp-media { min-height: 0; aspect-ratio: 4 / 4.5; }
+  .pdp--editorial .pdp-info { padding: 1rem .2rem; border-inline-start: 0; border-block-start: 1px solid var(--color-border); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .pdp--gallery #pdp-main-image, .pdp--gallery .pdp-thumbnails button { transition: none; }
+}
 @media (min-width: 760px) {
   body[data-template][data-hero="split"] .hero .hero-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -339,6 +363,39 @@ body[data-template="beauty-studio"] .pdp-media { border-radius: 45% 45% 12px 12p
 @media (max-width: 520px) {
   .catalog-filters label:not(.availability-filter) { flex-basis: 100%; }
 }
+
+/* Playroom: a bright, story-led storefront for children's products. */
+body[data-template="playroom-kids"] { --shop-width: 1180px; --shop-gap: 1.35rem; --shop-radius: 22px; }
+body[data-template="playroom-kids"] .hero.scene--playroom { overflow: hidden; background: color-mix(in srgb, var(--color-accent) 16%, var(--color-background)); }
+body[data-template="playroom-kids"] .playroom-world { min-height: clamp(420px, 54vw, 660px); grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); align-items: center; gap: clamp(1rem, 4vw, 3rem); }
+body[data-template="playroom-kids"] .playroom-copy { position: relative; z-index: 1; padding: clamp(1rem, 3vw, 2rem); }
+body[data-template="playroom-kids"] .playroom-copy .hero-eyebrow { display: inline-flex; padding: .45rem .8rem; border-radius: 999px; background: var(--color-surface); box-shadow: 0 5px 18px color-mix(in srgb, var(--color-primary) 10%, transparent); }
+body[data-template="playroom-kids"] .playroom-copy h1 { max-width: 12ch; font-size: clamp(2.5rem, 6vw, 5.3rem); font-weight: 820; line-height: 1.08; letter-spacing: -.045em; }
+body[data-template="playroom-kids"] .playroom-copy .hero-cta { border-radius: 999px; padding-inline: 1.35rem; box-shadow: 0 8px 0 color-mix(in srgb, var(--color-primary) 25%, transparent); transition: transform .18s ease, box-shadow .18s ease; }
+body[data-template="playroom-kids"] .playroom-copy .hero-cta:hover { transform: translateY(-3px); box-shadow: 0 11px 0 color-mix(in srgb, var(--color-primary) 20%, transparent); }
+body[data-template="playroom-kids"] .playroom-stage { position: relative; display: grid; place-items: center; min-width: 0; min-height: clamp(300px, 38vw, 475px); perspective: 900px; }
+body[data-template="playroom-kids"] .playroom-stage .hero-visual { width: min(100%, 560px); aspect-ratio: 1.1; height: auto; overflow: visible; border: 0; border-radius: 34% 66% 57% 43% / 45% 39% 61% 55%; background: color-mix(in srgb, var(--color-surface) 75%, var(--color-accent)); box-shadow: 22px 25px 0 color-mix(in srgb, var(--color-primary) 14%, transparent), 0 30px 75px color-mix(in srgb, var(--color-primary) 16%, transparent); transform: rotateY(-7deg) rotateX(3deg); }
+body[data-template="playroom-kids"] .playroom-stage .hero-cover { border-radius: inherit; object-fit: cover; }
+body[data-template="playroom-kids"] .playroom-stage .hero-art { overflow: hidden; border-radius: inherit; }
+body[data-template="playroom-kids"] .playroom-orbit { position: absolute; z-index: 0; inset: 9% 5%; border: 1px dashed color-mix(in srgb, var(--color-primary) 30%, transparent); border-radius: 50%; transform: rotate(-18deg); pointer-events: none; }
+body[data-template="playroom-kids"] .orbit-two { inset: 16% 0; transform: rotate(24deg); opacity: .65; }
+body[data-template="playroom-kids"] .playroom-star { position: absolute; z-index: 2; color: var(--color-primary); text-shadow: 0 5px 0 color-mix(in srgb, var(--color-primary) 18%, transparent); font-size: clamp(1.4rem, 3vw, 2.4rem); }
+body[data-template="playroom-kids"] .star-one { inset-block-start: 12%; inset-inline-end: 8%; }.playroom-star.star-two { inset-block-end: 13%; inset-inline-start: 8%; font-size: 1.25rem; }
+body[data-template="playroom-kids"] .playroom-parade { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.85fr); gap: 1.2rem; align-items: stretch; }
+body[data-template="playroom-kids"] .playroom-lead { min-width: 0; }.playroom-lead .card { height: 100%; display: flex; flex-direction: column; background: color-mix(in srgb, var(--color-accent) 11%, var(--color-surface)); border: 1px solid color-mix(in srgb, var(--color-primary) 18%, var(--color-border)); border-radius: 26px; }
+body[data-template="playroom-kids"] .playroom-lead .card-media { flex: 1; min-height: 260px; aspect-ratio: 4 / 4.5; border-radius: 20px; }
+body[data-template="playroom-kids"] .playroom-toys { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+body[data-template="playroom-kids"] .playroom-toys .card { border-radius: 20px; border-color: color-mix(in srgb, var(--color-primary) 18%, var(--color-border)); transition: transform .2s ease, box-shadow .2s ease; }
+body[data-template="playroom-kids"] .playroom-toys .card:nth-child(3n+1) { transform: translateY(8px) rotate(-1deg); }.playroom-toys .card:nth-child(3n+2) { transform: translateY(-5px) rotate(1deg); }
+body[data-template="playroom-kids"] .playroom-toys .card:hover { transform: translateY(-4px) rotate(0); box-shadow: 0 16px 34px color-mix(in srgb, var(--color-primary) 12%, transparent); }
+body[data-template="playroom-kids"] .products-section .card-media { border-radius: 18px; }body[data-template="playroom-kids"] .card-foot .btn { border-radius: 999px; }
+@media (max-width:760px) {
+  body[data-template="playroom-kids"] .playroom-world { grid-template-columns: 1fr; gap: .25rem; padding-block: 1.5rem; }
+  body[data-template="playroom-kids"] .playroom-copy { padding: .5rem .25rem; }.playroom-copy h1 { max-width: 15ch; }
+  body[data-template="playroom-kids"] .playroom-stage { min-height: 280px; }.playroom-stage .hero-visual { width: min(82vw,420px); }
+  body[data-template="playroom-kids"] .playroom-parade { grid-template-columns: 1fr; }.playroom-lead .card-media { min-height: 0; }
+}
+@media (prefers-reduced-motion:reduce) { body[data-template="playroom-kids"] .hero-cta, body[data-template="playroom-kids"] .playroom-toys .card { transition:none; } }
 .review { display: none; }
 .drawer[data-step="review"] .review { display: block; }
 .review .btn + .btn { margin-block-start: .6rem; }

@@ -39,8 +39,8 @@ async function main() {
     const version = await pool.query('SELECT version() AS version');
     check('database is reachable', version.rowCount === 1);
     const versions = await pool.query('SELECT version FROM schema_migrations');
-    const hasM17 = versions.rows.some(row => row.version === '2027-01-03-m17-account-security-shared-ratelimits');
-    check('database migrations are current through M17', hasM17);
+    const hasM20 = versions.rows.some(row => row.version === '2027-01-05-m20-kids-template');
+    check('database migrations are current through M20', hasM20);
     const missing = [];
     for (const table of TABLES) {
       const q = schema ? `${schema}.${table}` : table;

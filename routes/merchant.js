@@ -52,6 +52,16 @@ async function handle(req, res, p, url) {
   const M = req.method;
   if (!p.startsWith('/api/merchant/')) return false;
 
+  if (p === '/api/merchant/templates' && M === 'GET') return run(req, res, url, async ctx =>
+    ({ body: { ok: true, ...await require('../db/template-access').access(ctx.workspace.id) } }));
+  const templatePurchase = p.match(/^\/api\/merchant\/templates\/([a-z0-9-]{2,48})\/purchase$/);
+  if (templatePurchase && M === 'POST') return run(req, res, url, async ctx => {
+    const purchase = await require('../db/template-access').requestPurchase(ctx.workspace.id, ctx.session.user_id, templatePurchase[1]);
+    await mw.audit(ctx.workspace.id, ctx.session.user_id, 'template.purchase_requested', req,
+      { plan: templatePurchase[1] }, 'template', templatePurchase[1]);
+    return { status: 201, body: { ok: true, purchase } };
+  }, { minRole: 'owner', write: true });
+
   if (p === '/api/merchant/store/preview' && M === 'GET') {
     const ctx = await ctxFor(req, res); if (!ctx) return;
     const r = await require('../db/pool').query('SELECT * FROM stores WHERE workspace_id=$1', [ctx.workspace.id]);
@@ -111,6 +121,7 @@ async function handle(req, res, p, url) {
     if (M === 'GET') return run(req, res, url, async ctx => ({ body: { ok: true, products: await md.listProducts(ctx.workspace.id) } }));
     if (M === 'POST') return run(req, res, url, async ctx => {
       const body = await mw.readBody(req, 64 * 1024);
+      if (body?.pageStyle && body.pageStyle !== 'standard') await require('../db/template-access').requireProductLayoutAccess(ctx.workspace.id, body.pageStyle);
       const product = await md.createMerchantProduct(ctx.workspace.id, body || {});
       await mw.audit(ctx.workspace.id, ctx.session.user_id, 'merchant.product_created', req, { fields_count: Object.keys(body || {}).length }, 'product', product.id);
       return { status: 201, body: { ok: true, product } };
@@ -120,6 +131,7 @@ async function handle(req, res, p, url) {
   if (pm) {
     if (M === 'PATCH') return run(req, res, url, async ctx => {
       const body = await mw.readBody(req, 64 * 1024);
+      if (body?.pageStyle && body.pageStyle !== 'standard') await require('../db/template-access').requireProductLayoutAccess(ctx.workspace.id, body.pageStyle);
       const product = await md.updateMerchantProduct(ctx.workspace.id, pm[1], body || {});
       await mw.audit(ctx.workspace.id, ctx.session.user_id, 'merchant.product_updated', req, {}, 'product', pm[1]);
       return { body: { ok: true, product } };

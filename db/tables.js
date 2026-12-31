@@ -16,5 +16,7 @@ module.exports = [
   'marketing_campaigns', 'discount_codes', 'discount_redemptions', 'expenses',
   'subscription_requests', 'subscription_payments', 'store_addresses', 'merchant_connection_requests', 'merchant_provider_credentials', 'store_design_versions',
   // M17 account security and shared abuse controls
-  'account_security', 'rate_limit_windows'
+  'account_security', 'rate_limit_windows',
+  // M18 template pricing and per-workspace entitlements
+  'template_catalog', 'template_purchases'
 ];

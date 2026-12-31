@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const totp = require('../server/security/totp');
+const totp = require('../security/totp');
 
 process.env.HARES_CONNECTION_KEY = crypto.randomBytes(32).toString('hex');
 const secret = totp.generateSecret();

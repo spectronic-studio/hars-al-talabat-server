@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const totp = require('../server/security/totp');
+const totp = require('../security/totp');
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8787').replace(/\/$/, '');
 const password = 'AccountSecurityCheck123!';
 const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

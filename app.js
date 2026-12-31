@@ -251,6 +251,7 @@
     if(remote.publicKey) sync.publicKey = remote.publicKey;
     if(remote.workspaceId) sync.workspaceId = remote.workspaceId;
     if(remote.role) sync.role = remote.role;
+    if(remote.permissions) sync.permissions = remote.permissions;
     sync.suppress = true;
     try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(_){}
     sync.suppress = false;
@@ -602,6 +603,7 @@
     document.getElementById('badgeReturns').textContent = state.orders.filter(o => o.status === 'returned').length;
     const c = document.getElementById('content');
     c.innerHTML = v.render();
+    if(!canWriteOrders) c.querySelector('.quick-add')?.remove();
     c.style.animation = 'none'; void c.offsetWidth; c.style.animation = '';
     bindViewEvents();
   }
@@ -1218,6 +1220,10 @@
     document.querySelector('[name="status"]').innerHTML = Object.entries(STATUSES).map(([k,v])=>`<option value="${k}">${v[state.lang||'ar']}</option>`).join('');
   }
   function openOrderModal(id){
+    if(sync.authed && sync.role !== 'owner' && !sync.permissions['orders:write']){
+      toast(state.lang === 'fr' ? 'Votre accès ne permet pas de modifier les commandes.' : 'صلاحيتك لا تسمح بتعديل الطلبات.');
+      return;
+    }
     fillSelects();
     const o = id ? state.orders.find(x => x.id === id) : null;
     ui.editingId = o ? o.id : null;
@@ -2086,7 +2092,7 @@ Qté: 1
         <div class="acc-block"><h3>بياناتك وصلاحياتك</h3>
           <p class="muted" style="margin:0 0 8px">${sync.role === 'owner' ? 'مالك المتجر · كل الصلاحيات' : esc(permLine)}</p>
           <div class="acc-inline">
-            <button class="btn btn-soft btn-sm" id="btnAccExport">تصدير كل بياناتي (JSON)</button>
+            ${sync.role === 'owner' ? '<button class="btn btn-soft btn-sm" id="btnAccExport">تصدير بيانات المتاجر (JSON)</button>' : ''}
             <button class="btn btn-ghost btn-sm" id="btnAccLogout">تسجيل الخروج</button>
           </div>
           <form id="accPasswordChange" class="acc-inline" style="margin-top:14px">

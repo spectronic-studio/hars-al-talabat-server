@@ -6,7 +6,9 @@ const pd = require('../db/platform-data');
 const state = require('../db/order-state');
 const { query, withTx } = require('../db/pool');
 const subs = require('../db/subscriptions');
+const templateAccess = require('../db/template-access');
 const accountSecurity = require('../security/account-security');
+const platformOwner = require('../db/platform-owner');
 
 const ipHashOf = req => crypto.createHash('sha256').update(mw.clientIp(req)).digest('hex');
 
@@ -14,15 +16,81 @@ async function gate(req, res, role = 'confirmation_agent') {
   if (!mw.originOk(req)) { mw.json(res, 403, { ok: false, error: 'origin blocked' }); return null; }
   const s = await pd.getPlatformSession(req);
   if (!s) { mw.json(res, 401, { ok: false, error: 'platform unauthorized' }); return null; }
-  if (role === 'platform_admin' && s.role !== 'platform_admin') {
+  if (role === 'platform_admin' && !['platform_admin','platform_owner'].includes(s.role)) {
     mw.json(res, 403, { ok: false, error: 'platform forbidden' }); return null;
   }
+  return s;
+}
+async function ownerGate(req, res) {
+  const s = await gate(req, res);
+  if (!s) return null;
+  if (s.role !== 'platform_owner') { mw.json(res, 403, { ok: false, error: 'platform owner required' }); return null; }
   return s;
 }
 
 async function handle(req, res, p, url) {
   if (!p.startsWith('/api/platform/')) return false;
   const M = req.method;
+
+  if (p === '/api/platform/owner/summary' && M === 'GET') {
+    const s = await ownerGate(req, res); if (!s) return;
+    await mw.audit(null, s.user_id, 'platform.owner.summary_viewed', req, {});
+    return mw.json(res, 200, { ok: true, summary: await platformOwner.summary() });
+  }
+  if (p === '/api/platform/owner/accounts' && M === 'GET') {
+    const s = await ownerGate(req, res); if (!s) return;
+    return mw.json(res, 200, { ok: true, accounts: await platformOwner.listAccounts() });
+  }
+  if (p === '/api/platform/owner/accounts' && M === 'POST') {
+    const s = await ownerGate(req, res); if (!s) return;
+    if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
+    try {
+      const account = await platformOwner.createAccount(await mw.readBody(req, 8192), s.user_id);
+      await mw.audit(null, s.user_id, 'platform.owner.account_created', req, { role: account.role }, 'platform_account', account.id);
+      return mw.json(res, 201, { ok: true, account });
+    } catch (error) { if (error.status) return mw.json(res, error.status, { ok: false, error: error.message, code: error.code }); throw error; }
+  }
+  const ownerAccount = p.match(/^\/api\/platform\/owner\/accounts\/([0-9a-f-]{36})$/i);
+  if (ownerAccount && M === 'PATCH') {
+    const s = await ownerGate(req, res); if (!s) return;
+    if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
+    try {
+      const result = await platformOwner.updateAccount(ownerAccount[1], (await mw.readBody(req, 4096)).role);
+      await mw.audit(null, s.user_id, 'platform.owner.account_role_changed', req, { role: result.role }, 'platform_account', ownerAccount[1]);
+      return mw.json(res, 200, { ok: true, account: result });
+    } catch (error) { if (error.status) return mw.json(res, error.status, { ok: false, error: error.message, code: error.code }); throw error; }
+  }
+  const ownerWorkspaceStatus = p.match(/^\/api\/platform\/owner\/workspaces\/([0-9a-f-]{36})\/status$/i);
+  if (ownerWorkspaceStatus && M === 'PATCH') {
+    const s = await ownerGate(req, res); if (!s) return;
+    if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
+    try {
+      const body = await mw.readBody(req, 4096);
+      const result = await platformOwner.setWorkspaceStatus(ownerWorkspaceStatus[1], body.action, body.reason, s.user_id);
+      await mw.audit(ownerWorkspaceStatus[1], s.user_id, 'platform.owner.workspace_status_changed', req, { action: body.action }, 'workspace', ownerWorkspaceStatus[1]);
+      return mw.json(res, 200, { ok: true, ...result });
+    } catch (error) { if (error.status) return mw.json(res, error.status, { ok: false, error: error.message, code: error.code }); throw error; }
+  }
+  const ownerWorkspacePurge = p.match(/^\/api\/platform\/owner\/workspaces\/([0-9a-f-]{36})$/i);
+  if (ownerWorkspacePurge && M === 'DELETE') {
+    const s = await ownerGate(req, res); if (!s) return;
+    if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
+    try {
+      const result = await platformOwner.purgeWorkspace(ownerWorkspacePurge[1], (await mw.readBody(req, 4096)).confirmSlug, s.user_id);
+      return mw.json(res, 200, { ok: true, deleted: result });
+    } catch (error) { if (error.status) return mw.json(res, error.status, { ok: false, error: error.message, code: error.code }); throw error; }
+  }
+  const ownerTemplate = p.match(/^\/api\/platform\/owner\/templates\/([a-z0-9-]{2,48})$/);
+  if (ownerTemplate && M === 'PATCH') {
+    const s = await ownerGate(req, res); if (!s) return;
+    if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
+    try {
+      const status = (await mw.readBody(req, 4096)).lifecycleStatus;
+      const result = await templateAccess.updateLifecycle(ownerTemplate[1], status, s.user_id);
+      await mw.audit(null, s.user_id, 'platform.owner.template_lifecycle_changed', req, { lifecycle_status: status }, 'template', ownerTemplate[1]);
+      return mw.json(res, 200, { ok: true, template: result });
+    } catch (error) { if (error.status) return mw.json(res, error.status, { ok: false, error: error.message, code: error.code }); throw error; }
+  }
 
   if (p === '/api/platform/2fa' && M === 'GET') {
     const s = await gate(req, res); if (!s) return;
@@ -71,6 +139,33 @@ async function handle(req, res, p, url) {
   if (p === '/api/platform/plans' && M === 'GET') {
     const s = await gate(req, res, 'platform_admin'); if (!s) return;
     return mw.json(res, 200, { ok: true, plans: (await query('SELECT * FROM plans ORDER BY price_dzd')).rows });
+  }
+  if (p === '/api/platform/templates' && M === 'GET') {
+    const s = await gate(req, res, 'platform_admin'); if (!s) return;
+    return mw.json(res, 200, { ok: true, templates: await templateAccess.listCatalog() });
+  }
+  const templatePrice = p.match(/^\/api\/platform\/templates\/([a-z0-9-]{2,48})$/);
+  if (templatePrice && M === 'PATCH') {
+    const s = await gate(req, res, 'platform_admin'); if (!s) return;
+    try {
+      const item = await templateAccess.updatePrice(templatePrice[1], await mw.readBody(req, 4096), s.user_id);
+      await mw.audit(null, s.user_id, 'platform.template_price_updated', req, { fields_count: 2 }, 'template', item.template_code);
+      return mw.json(res, 200, { ok: true, template: item });
+    } catch (error) { if (error.status) return mw.json(res, error.status, { ok: false, error: error.message, code: error.code }); throw error; }
+  }
+  if (p === '/api/platform/template-purchases' && M === 'GET') {
+    const s = await gate(req, res, 'platform_admin'); if (!s) return;
+    return mw.json(res, 200, { ok: true, purchases: await templateAccess.pendingPurchases() });
+  }
+  const resolveTemplatePurchase = p.match(/^\/api\/platform\/template-purchases\/([0-9a-f-]{36})\/(approve|reject)$/i);
+  if (resolveTemplatePurchase && M === 'POST') {
+    const s = await gate(req, res, 'platform_admin'); if (!s) return;
+    const body = await mw.readBody(req, 4096);
+    try {
+      const purchase = await templateAccess.resolvePurchase(resolveTemplatePurchase[1], resolveTemplatePurchase[2] === 'approve', body.reference, s.user_id);
+      await mw.audit(purchase.workspace_id, s.user_id, `platform.template_purchase_${purchase.status}`, req, { plan: purchase.template_code }, 'template', purchase.template_code);
+      return mw.json(res, 200, { ok: true, purchase });
+    } catch (error) { if (error.status) return mw.json(res, error.status, { ok: false, error: error.message, code: error.code }); throw error; }
   }
   if (p === '/api/platform/overview' && M === 'GET') {
     const s = await gate(req, res, 'platform_admin'); if (!s) return;
@@ -245,11 +340,13 @@ async function handle(req, res, p, url) {
     if (!s) return;
     const r = await query(
       `SELECT w.id, w.name, w.created_at, p.code AS plan, p.order_limit, s.usage_count, s.status AS subscription_status, s.period_end,
+              st.slug AS store_slug,st.platform_status,st.published,
               (SELECT rp.code FROM subscription_requests r JOIN plans rp ON rp.id=r.plan_id WHERE r.workspace_id=w.id AND r.status='pending' LIMIT 1) AS requested_plan,
               (SELECT COUNT(*)::int FROM orders o WHERE o.workspace_id=w.id) AS orders_count,
               (SELECT COUNT(*)::int FROM stores st WHERE st.workspace_id=w.id) AS stores_count
          FROM workspaces w
          LEFT JOIN subscriptions s ON s.workspace_id=w.id
+         LEFT JOIN stores st ON st.workspace_id=w.id
          LEFT JOIN plans p ON p.id=CASE WHEN s.period_end<=now() THEN (SELECT id FROM plans WHERE code='free') ELSE s.plan_id END
         ORDER BY w.created_at DESC LIMIT 100`
     );

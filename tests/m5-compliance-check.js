@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8787').replace(/\/$/, '');
 const ROOT = path.join(__dirname, '..');
-const { Client } = require('../server/node_modules/pg');
+const { Client } = require('../node_modules/pg');
 const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const PASS = 'M5-Pass-' + suffix + '!';
 const ssl = process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true };
@@ -52,7 +52,7 @@ async function api(pathName, { method = 'GET', body, cookie = '', headers = {} }
       const res = await api('/api/metrics/cwv', { method: 'POST', body: { metric, value, path: pathVal } });
       ok('تسجيل ' + metric + '=' + value, res.status === 201, JSON.stringify(res.data));
     }
-    const { hashPassword } = require('../server/auth');
+    const { hashPassword } = require('../auth');
     const adMail = 'm5adm-' + suffix + '@example.test';
     const agMail = 'm5agt-' + suffix + '@example.test';
     const hash = hashPassword(PASS);
@@ -69,7 +69,7 @@ async function api(pathName, { method = 'GET', body, cookie = '', headers = {} }
     ok('تجميع p75 لمؤشر LCP', met.status === 200 && met.data.count >= 3 && met.data.p75 === 2400 && met.data.byPath['/'], JSON.stringify(met.data));
     ok('موظف التأكيد لا يقرأ القياسات', (await api('/api/platform/metrics', { cookie: hpG })).status === 403);
     const comp = await api('/api/platform/compliance', { cookie: hpA });
-    ok('تقرير الامتثال يفحص الترحيلات والجلسات', comp.status === 200 && comp.data.migrations.length >= 4 && comp.data.appendOnly.audit_logs && comp.data.tablesCovered === require('../server/db/tables').length);
+    ok('تقرير الامتثال يفحص الترحيلات والجلسات', comp.status === 200 && comp.data.migrations.length >= 4 && comp.data.appendOnly.audit_logs && comp.data.tablesCovered === require('../db/tables').length);
 
     console.log('[التحليلات والمصاريف]');
     const regA = await api('/api/auth/register', { method: 'POST', body: { identifier: 'm5a-' + suffix + '@example.test', password: PASS, shopName: 'متجر A' } });

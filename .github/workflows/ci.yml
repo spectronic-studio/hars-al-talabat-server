@@ -1,0 +1,30 @@
+name: HARES CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  local-commerce-and-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            dev-db/package-lock.json
+      - name: Install application dependencies
+        run: npm ci
+      - name: Install disposable test database dependencies
+        run: npm ci --prefix dev-db
+      - name: Run local commerce, tenant-isolation, backup and security suite
+        run: npm run test:local

@@ -20,15 +20,20 @@ try {
 
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
+// In the development workspace this file lives under server/ next to the
+// front-end project root. The Render repository keeps this server at its
+// repository root, so resolve assets against whichever layout is present.
+const PROJECT_ROOT = fs.existsSync(path.join(__dirname, '..', 'index.html'))
+  ? path.resolve(__dirname, '..') : __dirname;
 const APP_CANDIDATES = [
-  path.join(__dirname, '..', 'hars-al-talabat.html'),
+  path.join(PROJECT_ROOT, 'hars-al-talabat.html'),
   path.join(__dirname, 'hars-al-talabat.html'),
   path.join(__dirname, 'index.html')
 ];
 const APP_FILE = APP_CANDIDATES.find(p => fs.existsSync(p)) || APP_CANDIDATES[0];
 
 const mw = require('./middleware');
-const { assertM17Schema } = require('./db/migrate');
+const { assertM20Schema } = require('./db/migrate');
 const routes = {
   auth: require('./routes/auth'),
   workspace: require('./routes/workspace'),
@@ -47,8 +52,10 @@ const ASSETS = {
   '/assets/store-scenes.css': ['text/css; charset=utf-8', 'store-scenes.css'],
   '/assets/store.js': ['application/javascript; charset=utf-8', 'store.js'],
   '/assets/metrics.js': ['application/javascript; charset=utf-8', 'metrics.js'],
-  '/assets/dashboard.css': ['text/css; charset=utf-8', path.join(__dirname, '..', 'styles.store.css')],
-  '/assets/dashboard.js': ['application/javascript; charset=utf-8', path.join(__dirname, '..', 'views', 'dashboard-delta.js')]
+  '/assets/dashboard.css': ['text/css; charset=utf-8', path.join(PROJECT_ROOT, 'styles.store.css')],
+  '/assets/dashboard.js': ['application/javascript; charset=utf-8', path.join(PROJECT_ROOT, 'views', 'dashboard-delta.js')],
+  '/assets/team.css': ['text/css; charset=utf-8', 'team.css'],
+  '/assets/team.js': ['application/javascript; charset=utf-8', 'team.js']
 };
 // دلتا لوحة التاجر: تُحقن عند التقديم بعد حزمة التطبيق، بلا تعديل على ملف HTML أو app.js
 const DASHBOARD_DELTA = '<link rel="stylesheet" href="/assets/components.css">\n<link rel="stylesheet" href="/assets/dashboard.css">\n<script src="/assets/dashboard.js" defer></script>\n<script src="/assets/metrics.js" defer></script>\n';
@@ -105,10 +112,31 @@ const server = http.createServer(async (req, res) => {
       }
       return require('./pages-admin').send(res);
     }
+    if ((req.method === 'GET' || req.method === 'HEAD') && (p === '/owner' || p === '/owner.html')) {
+      if (req.method === 'HEAD') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...mw.SEC_HEADERS });
+        return res.end();
+      }
+      return require('./pages-owner').send(res);
+    }
+    if ((req.method === 'GET' || req.method === 'HEAD') && p === '/owner/reports') {
+      if (req.method === 'HEAD') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...mw.SEC_HEADERS });
+        return res.end();
+      }
+      return require('./pages-owner-reports').send(res);
+    }
 
     if ((req.method === 'GET' || req.method === 'HEAD') && (p === '/' || p === '/about' || p === '/about.html' || p === '/landing.html')) {
-      const file = path.join(__dirname, '..', 'site.html');
+      const file = path.join(PROJECT_ROOT, 'site.html');
       if (!fs.existsSync(file)) return mw.html(res, 500, '<h1>Public site missing</h1>');
+      if (req.method === 'HEAD') return mw.html(res, 200, '');
+      return mw.html(res, 200, fs.readFileSync(file, 'utf8'));
+    }
+
+    if ((req.method === 'GET' || req.method === 'HEAD') && p === '/team') {
+      const file = path.join(PROJECT_ROOT, 'team.html');
+      if (!fs.existsSync(file)) return mw.html(res, 500, '<h1>Team workspace missing</h1>');
       if (req.method === 'HEAD') return mw.html(res, 200, '');
       return mw.html(res, 200, fs.readFileSync(file, 'utf8'));
     }
@@ -118,7 +146,7 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
 
-    if ((req.method === 'GET' || req.method === 'HEAD') && (p === '/merchant' || p === '/team' || p === '/app' || p === '/index.html' || p === '/app.html')) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && (p === '/merchant' || p === '/app' || p === '/index.html' || p === '/app.html')) {
       let file = APP_FILE;
       if (!fs.existsSync(file)) return mw.html(res, 500, '<h1>App bundle missing</h1>');
       if (req.method === 'HEAD') return mw.html(res, 200, '');
@@ -140,7 +168,7 @@ const server = http.createServer(async (req, res) => {
     process.exit(1);
   }
   try {
-    await assertM17Schema();
+    await assertM20Schema();
   } catch (err) {
     console.error('فحص مخطط قاعدة البيانات فشل:', err.message);
     process.exit(1);

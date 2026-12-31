@@ -6,8 +6,11 @@
 ## الروابط
 | الغرض | الرابط |
 |---|---|
-| **اللوحة الحيّة (تسجيل/دخول مطلوب)** | `https://hars-al-talabat.onrender.com` |
-| **الصفحة التعريفية والأسعار** (مستقلة عن اللوحة) | `https://spectronic-studio.github.io/hars-al-talabat/` |
+| **الموقع التعريفي العام** | `https://hars-al-talabat.onrender.com/` |
+| **مساحة التاجر** | `https://hars-al-talabat.onrender.com/merchant` |
+| **مساحة الموظف** | `https://hars-al-talabat.onrender.com/team` |
+| **إدارة المنصة** | `https://hars-al-talabat.onrender.com/admin` |
+| **متجر الزبون** | `https://hars-al-talabat.onrender.com/s/:slug` |
 
 - الصفحة التعريفية تعرض الباقات **المقترحة وغير المطبّقة**؛ لا توجد مدفوعات ولا اشتراكات ولا بوابة دفع.
 - لا يوجد ربط تلقائي بواتساب أو إنستغرام (Meta API) ولا ERP ولا فواتير: البائع يضغط «إرسال» مرة واحدة برسالة جاهزة تحمل رابط التأكيد `/c/:token`.
@@ -71,6 +74,8 @@ node tests\acceptance-all.js   # من مجلد order-guard، مع BASE_URL وDAT
 ## الملفات
 - `index.html` / `styles.css` / `app.js` — الواجهة (عربي RTL + فرنسي LTR)
 - `landing.html` — الصفحة التعريفية والأسعار المنفصلة
+- `site.html` — الموقع التعريفي الحالي الذي يقدمه الخادم من `/` (عربي/فرنسي، مع SEO). تبقى `landing.html` صفحة قديمة محفوظة للمراجعة وليست نقطة الدخول الحالية.
+- `docs/INTERFACE_MAP.md` — خريطة الواجهات ومساراتها وفصل الأدوار.
 - `build.js` — مولّد الحزمة المفردة `hars-al-talabat.html`
 - `server/server.js` — نقطة الدخول الرقيقة
 - `server/auth.js`, `server/middleware.js`, `server/pages.js`, `server/permissions.js` — الجلسات، الأمان، الصفحتان العامتان، الصلاحيات الدقيقة

@@ -1,6 +1,6 @@
 /* M1: التحقق من الترحيل الإضافي + الاستعادة 1:1 في مخطط معزول
    تشغيل: DATABASE_URL=... PGSSLMODE=disable node tests/m1-schema-check.js */
-const { Client } = require('../server/node_modules/pg');
+const { Client } = require('../node_modules/pg');
 const { execFileSync } = require('child_process');
 const path = require('path');
 
@@ -16,7 +16,7 @@ function ok(name, cond, detail = '') {
 }
 
 (async () => {
-  const root = path.join(__dirname, '..', 'server');
+  const root = path.join(__dirname, '..');
   const db = new Client({ connectionString: URL, ssl });
   await db.connect();
   const schema = 'm1_check_' + Date.now().toString(36);
@@ -43,7 +43,7 @@ function ok(name, cond, detail = '') {
     try {
       execFileSync(process.execPath, [backup, dumpFile], { cwd: root, env: { ...process.env }, stdio: 'pipe' });
       const dump = JSON.parse(require('fs').readFileSync(dumpFile, 'utf8'));
-      const expectedTables = require('../server/db/tables');
+      const expectedTables = require('../db/tables');
       ok('النسخة تشمل كل الجداول (' + expectedTables.length + ')',
         expectedTables.every(t => t in dump.tables) && Object.keys(dump.tables).length === expectedTables.length,
         String(Object.keys(dump.tables).length));

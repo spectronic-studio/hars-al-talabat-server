@@ -77,6 +77,7 @@ async function restoreDesignVersion(wsId, versionId) {
     if (!current.rowCount) throw err(404, 'not found');
     const version = await client.query('SELECT snapshot FROM store_design_versions WHERE workspace_id=$1 AND id=$2', [wsId, versionId]);
     if (!version.rowCount) throw err(404, 'design version not found');
+    await require('./template-access').assertTemplateAccess(client, wsId, sd.normalizeTemplate(version.rows[0].snapshot?.template));
     await saveDesignVersion(client, wsId, designSnapshot(current.rows[0].template, current.rows[0].theme, current.rows[0].sections));
     const snapshot = version.rows[0].snapshot;
     await client.query('UPDATE stores SET template=$3,theme=$4::jsonb,sections=$5::jsonb,updated_at=now() WHERE workspace_id=$1 AND id=$2',
@@ -113,6 +114,9 @@ async function saveStore(wsId, body = {}, { create = false } = {}) {
   const sections = sd.normalizeSections({ ...priorSections, ...sectionChanges,
     design: { ...(priorSections.design || {}), ...(sectionChanges.design || {}) } });
   const template = sd.normalizeTemplate(body.template != null ? body.template : row.template);
+  if (!cur.rowCount || template !== row.template) {
+    await require('./template-access').assertTemplateAccess(client, wsId, template);
+  }
   const contact = body.contact != null ? contactOf(body.contact) : (row.contact || {});
   const published = body.published != null ? !!body.published : !!row.published;
   const seoTitle = body.seoTitle != null ? clean(body.seoTitle, 70) : (row.seo_title || '');
@@ -186,6 +190,10 @@ async function deleteCategory(wsId, id) {
 
 function rawFields(body, cur = {}) {
   const raw = cur && typeof cur === 'object' ? { ...cur } : {};
+  if (body.pageStyle !== undefined) {
+    if (!['standard', 'gallery', 'editorial', 'technical'].includes(body.pageStyle)) throw err(400, 'invalid product page layout');
+    raw.pageStyle = body.pageStyle;
+  }
   for (const [k, max] of [['description', 1000], ['slug', 120]]) {
     if (body[k] != null) raw[k] = clean(body[k], max);
   }

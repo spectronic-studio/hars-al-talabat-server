@@ -4,7 +4,7 @@
            إعادة التجزئة عند الدخول، وقياس زمن التنفيذ الفعلي على هذا الجهاز. */
 const crypto = require('crypto');
 const path = require('path');
-const auth = require(path.join(__dirname, '..', 'server', 'auth'));
+const auth = require(path.join(__dirname, '..', 'auth'));
 
 let pass = 0, fail = 0;
 const ok = (name, cond, detail = '') => {
@@ -46,7 +46,7 @@ function legacyHash(password) {
 
   // اختبار إعادة التجزئة الصامتة عند الدخول عبر خادم حيّ وقاعدة متاحة
   if (process.env.BASE_URL && process.env.DATABASE_URL) {
-    const { Client } = require(path.join(__dirname, '..', 'server', 'node_modules', 'pg'));
+    const { Client } = require(path.join(__dirname, '..', 'node_modules', 'pg'));
     const c = new Client({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true } });
     await c.connect();
     try {

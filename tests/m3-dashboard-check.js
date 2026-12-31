@@ -1,7 +1,7 @@
 /* M3: لوحة التاجر بالدلتا — API، عزل workspace، صلاحيات، تباين، أصول الحقن
    تشغيل: BASE_URL=http://127.0.0.1:8787 DATABASE_URL=... PGSSLMODE=disable node tests/m3-dashboard-check.js */
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:8787').replace(/\/$/, '');
-const { Client } = require('../server/node_modules/pg');
+const { Client } = require('../node_modules/pg');
 const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const PASS = 'M3-Pass-' + suffix + '!';
 const ssl = process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true };

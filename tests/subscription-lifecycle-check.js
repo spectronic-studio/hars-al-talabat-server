@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 if (process.env.HARES_DISPOSABLE_TEST !== '1' || !/^postgres:\/\/[^@]+@127\.0\.0\.1:\d+\/postgres$/.test(process.env.DATABASE_URL || '')) {
   throw new Error('This check requires the disposable local smoke database.');
 }
-const { query, withTx, pool } = require('../server/db/pool');
-const sub = require('../server/db/subscriptions');
+const { query, withTx, pool } = require('../db/pool');
+const sub = require('../db/subscriptions');
 
 async function main() {
   const ws = (await query(`SELECT m.workspace_id FROM workspace_members m JOIN users u ON u.id=m.user_id WHERE u.email='smoke@example.test' LIMIT 1`)).rows[0].workspace_id;

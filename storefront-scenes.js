@@ -10,7 +10,8 @@ const SCENES = {
   'heritage-luxe': { key: 'heritage', count: 4, kicker: ['مجموعة التراث', 'Collection héritage'] },
   'modern-pro': { key: 'business', count: 4, kicker: ['اختيارات الأعمال', 'Sélection professionnelle'] },
   'electro-circuit': { key: 'industrial', count: 6, kicker: ['الأجهزة والمعدات', 'Appareils et équipements'] },
-  'digital-workspace': { key: 'workspace', count: 4, kicker: ['مساحة المنتجات الرقمية', 'Espace informatique'] }
+  'digital-workspace': { key: 'workspace', count: 4, kicker: ['مساحة المنتجات الرقمية', 'Espace informatique'] },
+  'playroom-kids': { key: 'playroom', count: 5, kicker: ['عالم الصغار', 'Le monde des petits'] }
 };
 
 function renderBrandMark(template) {
@@ -25,7 +26,8 @@ function renderBrandMark(template) {
     'heritage-luxe': '<circle cx="12" cy="12" r="9"/><path d="M12 5v7l5 3"/>',
     'modern-pro': '<path d="M3 18V9l9-5 9 5v9l-9 4zM3 9l9 5 9-5m-9 5v8"/>',
     'electro-circuit': '<path d="M13 2L5 14h6l-1 8 9-13h-7z"/>',
-    'digital-workspace': '<rect x="2" y="4" width="20" height="15" rx="2"/><path d="M2 8h20m-16-2h1m2 0h1m2 13v3m-4 0h8"/>'
+    'digital-workspace': '<rect x="2" y="4" width="20" height="15" rx="2"/><path d="M2 8h20m-16-2h1m2 0h1m2 13v3m-4 0h8"/>',
+    'playroom-kids': '<path d="M12 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 8.2l5-.7z"/><circle cx="19" cy="18" r="2"/><circle cx="5" cy="18" r="2"/>'
   };
   return '<svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     (marks[template] || marks['editorial-quiet']) + '</svg>';
@@ -47,7 +49,8 @@ function renderHeroScene(template, { copy, visual, name, total, search, l, esc }
     heritage: `<div class="wrap hero-inner heritage-frame"><div class="heritage-heading">${rule}${copy}${rule}</div><div class="heritage-plate">${visual}</div></div>`,
     business: `<div class="wrap hero-inner business-modules">${copy}<div class="business-panel">${visual}${index}</div></div>`,
     industrial: `<div class="wrap hero-inner industrial-bay"><div class="industrial-copy">${index}${copy}</div><div class="industrial-display">${visual}</div></div>`,
-    workspace: `<div class="wrap hero-inner workspace-layout">${copy}<div class="workspace-window"><div class="window-bar" aria-hidden="true"><i></i><i></i><i></i></div>${visual}</div>${search}</div>`
+    workspace: `<div class="wrap hero-inner workspace-layout">${copy}<div class="workspace-window"><div class="window-bar" aria-hidden="true"><i></i><i></i><i></i></div>${visual}</div>${search}</div>`,
+    playroom: `<div class="wrap hero-inner playroom-world"><div class="playroom-copy">${index}${copy}${search}</div><div class="playroom-stage"><span class="playroom-orbit orbit-one" aria-hidden="true"></span><span class="playroom-orbit orbit-two" aria-hidden="true"></span>${visual}<span class="playroom-star star-one" aria-hidden="true">✦</span><span class="playroom-star star-two" aria-hidden="true">✦</span></div></div>`
   };
   return `<section class="hero scene--${scene.key}" aria-label="${esc(name)}">${layouts[scene.key]}</section>`;
 }
@@ -70,7 +73,8 @@ function renderFeaturedScene(template, { products, card, l, hideProducts }) {
     heritage: `<div class="feature-layout heritage-gallery">${cards.join('')}</div>`,
     business: `<div class="feature-layout business-grid">${cards.join('')}</div>`,
     industrial: `<div class="feature-layout industrial-list">${cards.join('')}</div>`,
-    workspace: `<div class="feature-layout workspace-grid"><div class="workspace-lead">${cards[0]}</div><div class="workspace-tiles">${cards.slice(1).join('')}</div></div>`
+    workspace: `<div class="feature-layout workspace-grid"><div class="workspace-lead">${cards[0]}</div><div class="workspace-tiles">${cards.slice(1).join('')}</div></div>`,
+    playroom: `<div class="feature-layout playroom-parade"><div class="playroom-lead">${cards[0]}</div><div class="playroom-toys">${cards.slice(1).join('')}</div></div>`
   };
   return `<section class="section featured-section scene-feature--${scene.key}" id="featured"><div class="wrap">${heading}${layouts[scene.key]}</div></section>`;
 }

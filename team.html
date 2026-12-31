@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#12283a">
+  <meta name="description" content="مساحة تشغيل الموظف في HARES لإدارة مهام الطلبات التي سمح بها مالك المتجر.">
+  <title>مساحة فريق المتجر | HARES</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%2327425a'/><path d='M32 8 14 15v15c0 12 7 22 18 26 11-4 18-14 18-26V15z' fill='none' stroke='white' stroke-width='5'/><path d='m23 31 6 6 13-14' fill='none' stroke='%2391dce2' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+  <link rel="stylesheet" href="/assets/team.css">
+  <script src="/assets/team.js" defer></script>
+</head>
+<body>
+  <div id="teamLogin" class="login-shell" hidden>
+    <a class="login-brand" href="/" aria-label="HARES"><span class="brand-mark">H</span><span>HARES<small>فريق المتجر</small></span></a>
+    <main class="login-card">
+      <div class="login-symbol" aria-hidden="true">↗</div>
+      <p class="eyebrow">مساحة الموظفين</p>
+      <h1>أهلاً بعودتك</h1>
+      <p class="muted">ادخل بالحساب الذي أضافه مالك المتجر إلى فريق العمل.</p>
+      <form id="teamLoginForm">
+        <label>البريد الإلكتروني أو الهاتف<input name="identifier" autocomplete="username" required></label>
+        <label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required></label>
+        <label id="teamTotpWrap" hidden>رمز المصادقة أو الاسترداد<input name="totpCode" inputmode="numeric" autocomplete="one-time-code"></label>
+        <p id="teamLoginError" class="error" role="alert" hidden></p>
+        <button class="button primary wide" type="submit">دخول إلى مساحة الفريق <span aria-hidden="true">←</span></button>
+      </form>
+      <a class="back-link" href="/merchant">هل أنت مالك المتجر؟ انتقل إلى مساحة التاجر</a>
+    </main>
+    <p class="login-foot">صلاحياتك يحددها مالك المتجر، وتبقى بيانات المتجر معزولة.</p>
+  </div>
+
+  <div id="teamShell" class="shell" hidden>
+    <aside class="rail" aria-label="قائمة مساحة الفريق">
+      <a class="brand" href="/team"><span class="brand-mark">H</span><span>HARES<small>مركز عمل الفريق</small></span></a>
+      <div class="rail-label">مساحة العمل</div>
+      <a class="rail-link selected" href="#orders"><span class="rail-icon">▤</span><span>الطلبات</span><b id="railCount">0</b></a>
+      <a class="rail-link" href="#orders" data-focus-filter="pending"><span class="rail-icon">◷</span><span>بانتظار المتابعة</span><b id="railPending">0</b></a>
+      <div class="rail-spacer"></div>
+      <div class="rail-note"><span class="pulse"></span><span><b>مساحة فريق المتجر</b><small>تظهر هنا المهام المصرح بها فقط.</small></span></div>
+      <button id="teamLogout" class="rail-logout" type="button"><span aria-hidden="true">↪</span> تسجيل الخروج</button>
+    </aside>
+
+    <main class="work">
+      <header class="topbar">
+        <div class="page-id"><span class="mobile-mark">H</span><div><p class="eyebrow">عمليات المتجر</p><h1>مساحة فريق المتجر</h1></div></div>
+        <div class="top-actions"><label class="workspace-select-wrap" for="teamWorkspace">المتجر<select id="teamWorkspace" aria-label="اختيار المتجر"></select></label><div class="user-chip"><span class="user-avatar" id="userAvatar">ف</span><span><b id="userName">عضو الفريق</b><small id="roleLabel">موظف</small></span></div></div>
+      </header>
+
+      <section class="welcome">
+        <div><span class="welcome-label"><span class="pulse"></span> مساحة تشغيل مستقلة</span><h2 id="welcomeTitle">مهام متجرك اليوم</h2><p>راجع حالة الطلبات وتابع ما يحتاج إلى إجراء من فريق المتجر.</p></div>
+        <div class="welcome-art" aria-hidden="true"><span class="art-ring ring-one"></span><span class="art-ring ring-two"></span><span class="art-shield">✓</span><span class="art-glint">✦</span></div>
+      </section>
+
+      <section class="metrics" aria-label="ملخص الطلبات">
+        <article class="metric metric-wait"><div class="metric-icon">◷</div><p>بانتظار المتابعة</p><strong id="metricWaiting">—</strong><small>طلبات تحتاج مراجعة الفريق</small></article>
+        <article class="metric metric-confirmed"><div class="metric-icon">✓</div><p>مؤكدة</p><strong id="metricConfirmed">—</strong><small>جاهزة للخطوة التالية</small></article>
+        <article class="metric metric-today"><div class="metric-icon">▤</div><p>وصلت اليوم</p><strong id="metricToday">—</strong><small>طلبات جديدة اليوم</small></article>
+      </section>
+
+      <section id="orders" class="orders-panel">
+        <div class="panel-head"><div><p class="eyebrow">قائمة العمل</p><h2>طلبات المتجر</h2><p class="muted" id="storeLabel">جاري تحميل المتجر…</p></div><button class="button refresh" id="refreshOrders" type="button"><span aria-hidden="true">↻</span> تحديث</button></div>
+        <div class="toolbar"><label class="search"><span aria-hidden="true">⌕</span><input id="orderSearch" type="search" placeholder="ابحث بالاسم أو رقم الطلب أو الهاتف" aria-label="البحث في الطلبات"></label><div class="filters" role="group" aria-label="تصفية الطلبات"><button class="filter active" data-filter="all" type="button">الكل</button><button class="filter" data-filter="pending" type="button">بانتظار المتابعة</button><button class="filter" data-filter="confirmed" type="button">مؤكدة</button><button class="filter" data-filter="preparing" type="button">قيد التجهيز</button></div></div>
+        <p id="teamStatus" class="status-message" role="status" aria-live="polite"></p>
+        <div id="orderList" class="order-list" aria-live="polite"></div>
+        <div class="list-foot"><span id="listCount">0 طلب</span><button class="text-button" id="loadMore" type="button" hidden>تحميل طلبات أقدم</button></div>
+      </section>
+      <footer class="team-footer"><span>HARES · عمليات المتجر</span><a href="/">عن المنصة</a></footer>
+    </main>
+  </div>
+  <dialog id="orderDialog" class="order-dialog"><form method="dialog"><button class="dialog-close" aria-label="إغلاق">×</button></form><div id="orderDetail"></div></dialog>
+</body>
+</html>

@@ -53,11 +53,12 @@ function productCard(p, slug, lang, scene = 'journal', index = 0) {
       </div>
     </div></article>`;
 }
-function shell({ title, theme, slug, data, body }) {
+function shell({ title, theme, slug, data, body, productLayout = 'standard' }) {
   const lang = data.lang || 'ar';
   const l = (ar, fr) => t(lang, ar, fr);
   const design = normalizeDesign(data.sections?.design);
   const template = normalizeTemplate(data.store.template);
+  const safeProductLayout = ['standard', 'gallery', 'editorial', 'technical'].includes(productLayout) ? productLayout : 'standard';
   const designAttrs = Object.entries(design).filter(([key, value]) => typeof value === 'string' && !['headline', 'tagline', 'eyebrow'].includes(key))
     .map(([key, value]) => ` data-${key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${value}"`).join('');
   const dimensions = { radiusPx: 'radius', gapPx: 'gap', sectionPx: 'section', titlePx: 'title', heroPx: 'hero' };
@@ -79,7 +80,7 @@ ${require('./store-seo').head(data)}
 <link rel="stylesheet" href="/assets/store-scenes.css">
 <style>${themeStyle(theme)}</style>
 </head>
-<body data-template="${template}"${designAttrs}${customFlags} style="${customStyles}">
+<body data-template="${template}" data-product-layout="${safeProductLayout}"${designAttrs}${customFlags} style="${customStyles}">
 ${data.sections?.hidden?.includes('announcement') ? '' : `<div class="announce">${l('تسوق بسهولة · الدفع عند الاستلام', 'Paiement à la livraison')}</div>`}
 <header class="sh"><div class="wrap sh-in">
   <a class="brand" href="/s/${encodeURIComponent(slug)}${suffix(lang)}">
@@ -210,12 +211,13 @@ function renderCampaignPage(data, campaign) {
 
 function renderProductPage(data, product) {
   const s = data.store, l = (ar, fr) => t(data.lang, ar, fr);
+  const layout = ['gallery', 'editorial', 'technical'].includes(product.pageStyle) ? product.pageStyle : 'standard';
   const variants = product.variants || [], selected = variants.find(v => v.stock > 0);
   const images = (product.images || []).filter(i => safeImg(i.url));
   const media = images.length
     ? `<img id="pdp-main-image" src="${escHtml(images[0].url)}" alt="${escHtml(images[0].alt || product.name)}">`
     : `<span class="ph" aria-hidden="true">${escHtml(String(product.name || '').slice(0, 1))}</span>`;
-  const body = `<main class="wrap pdp" id="pdp">
+  const body = `<main class="wrap pdp pdp--${layout}" id="pdp">
     <div class="pdp-gallery">
       <div class="pdp-media">${media}</div>
       ${images.length > 1 ? `<div class="pdp-thumbnails" aria-label="${l('صور المنتج','Images du produit')}">
@@ -238,7 +240,7 @@ function renderProductPage(data, product) {
       <p class="hint">${l('الدفع عند الاستلام · تُتحقق الأسعار والمخزون على الخادم قبل تسجيل الطلب.', 'Paiement à la livraison · Prix et stock vérifiés avant enregistrement.')}</p>
     </div>
   </main>`;
-  return shell({ title: product.name + ' — ' + s.name, theme: data.theme, slug: s.slug, data: { ...data, product }, body });
+  return shell({ title: product.name + ' — ' + s.name, theme: data.theme, slug: s.slug, data: { ...data, product }, body, productLayout: layout });
 }
 
 function money(n, lang) { return Number(n || 0).toLocaleString(lang === 'fr' ? 'fr-DZ' : 'ar-DZ') + (lang === 'fr' ? ' DA' : ' دج'); }

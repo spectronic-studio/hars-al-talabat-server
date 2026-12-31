@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { keyFromEnv, seal, open } = require('../server/scripts/backup-crypto');
+const { keyFromEnv, seal, open } = require('../scripts/backup-crypto');
 
 const key = crypto.randomBytes(32);
 const dump = { format: 'hars-al-talabat-pg-logical-v1', createdAt: new Date().toISOString(), tables: { customers: [{ phone: '0550000000', name: 'private fixture' }] } };

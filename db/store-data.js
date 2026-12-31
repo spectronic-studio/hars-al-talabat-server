@@ -5,7 +5,7 @@ const { query } = require('./pool');
 const RESERVED = new Set(['api','o','c','s','admin','assets','static','health','login','register','dashboard','public','docs']);
 const SECTIONS = ['announcement','hero','categories','featured','products'];
 const TEMPLATES = ['editorial-quiet', 'boutique-atelier', 'catalog-clear', 'fashion-runway', 'beauty-studio', 'tech-slate', 'artisan-pantry',
-  'heritage-luxe', 'modern-pro', 'electro-circuit', 'digital-workspace'];
+  'heritage-luxe', 'modern-pro', 'electro-circuit', 'digital-workspace', 'playroom-kids'];
 const DESIGN_OPTIONS = {
   density: ['auto', 'comfortable', 'compact', 'spacious'],
   imageRatio: ['auto', 'portrait', 'square', 'landscape'],
@@ -125,6 +125,7 @@ function safeProduct(row, images, variants) {
     sku: row.sku || null,
     name: row.name,
     description: String(raw.description || '').slice(0, 1000),
+    pageStyle: ['gallery', 'editorial', 'technical'].includes(raw.pageStyle) ? raw.pageStyle : 'standard',
     price: Number(row.price),
     compareAt: raw.compareAtPrice != null ? Number(raw.compareAtPrice) : null,
     stock: (variants[row.id] || []).length

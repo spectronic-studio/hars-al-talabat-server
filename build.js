@@ -19,10 +19,8 @@ if (out.includes('href="styles.css"') || out.includes('src="app.js"')) {
   throw new Error('تعذّر تضمين كل الملفات');
 }
 
-const targets = [
-  path.join(dir, 'hars-al-talabat.html'),
-  path.join(dir, 'server', 'hars-al-talabat.html')
-];
+const targets = [path.join(dir, 'hars-al-talabat.html')];
+if (fs.existsSync(path.join(dir, 'server'))) targets.push(path.join(dir, 'server', 'hars-al-talabat.html'));
 for (const target of targets) {
   fs.writeFileSync(target, out, 'utf8');
   console.log(`تم بناء ${target} (${(Buffer.byteLength(out, 'utf8') / 1024).toFixed(1)} KB)`);

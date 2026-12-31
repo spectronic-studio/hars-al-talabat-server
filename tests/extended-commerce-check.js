@@ -4,8 +4,8 @@ const crypto = require('crypto');
 const base = process.env.BASE_URL || '';
 if (process.env.HARES_DISPOSABLE_TEST !== '1' || !/^http:\/\/127\.0\.0\.1:\d+$/.test(base) ||
     !/^postgres:\/\/[^@]+@127\.0\.0\.1:\d+\/postgres$/.test(process.env.DATABASE_URL || '')) throw new Error('Disposable local environment required');
-const { query, pool } = require('../server/db/pool');
-const sub = require('../server/db/subscriptions');
+const { query, pool } = require('../db/pool');
+const sub = require('../db/subscriptions');
 let cookie = '';
 async function api(path, method = 'GET', body, merchant = true) {
   const r = await fetch(base + path, { method, headers: { 'x-forwarded-for': '198.51.100.243', ...(merchant && cookie ? { Cookie: cookie } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -14,6 +14,9 @@ async function api(path, method = 'GET', body, merchant = true) {
 async function main() {
   const reg = await api('/api/auth/register', 'POST', { identifier: 'extended@example.test', password: 'LocalCommerce123!', shopName: 'Extended' });
   assert.equal(reg.status, 201); cookie = reg.cookie;
+  const ws = (await query("SELECT m.workspace_id FROM workspace_members m JOIN users u ON u.id=m.user_id WHERE u.email='extended@example.test'")).rows[0].workspace_id;
+  const pro = await query("SELECT id FROM plans WHERE code='pro'");
+  await query("INSERT INTO subscriptions(workspace_id,plan_id,status,period_start,period_end,usage_count,usage_reset_at) VALUES($1,$2,'active',now(),now()+interval '1 month',0,date_trunc('month',now())) ON CONFLICT(workspace_id) DO UPDATE SET plan_id=EXCLUDED.plan_id,status='active',period_start=EXCLUDED.period_start,period_end=EXCLUDED.period_end", [ws, pro.rows[0].id]);
   const store = await api('/api/merchant/store', 'POST', { name: 'Extended Store', published: true, seoTitle: 'Extended catalogue', seoDescription: 'Local catalogue' });
   assert.equal(store.status, 201); assert.equal(store.data.store.slug, 'extended-store');
   const product = await api('/api/merchant/products', 'POST', { name: 'Extended product', price: 1000, stock: 5 });
@@ -30,7 +33,6 @@ async function main() {
   assert.equal(restoredStore.status, 200, JSON.stringify(restoredStore.data));
   assert.equal(restoredStore.data.store.template, versions.data.versions[0].template, JSON.stringify({ before: priorDesign.template, snapshot: versions.data.versions[0], restored: restoredStore.data.store.template }));
   console.log('PASS store design version capture and restore');
-  const ws = (await query("SELECT m.workspace_id FROM workspace_members m JOIN users u ON u.id=m.user_id WHERE u.email='extended@example.test'")).rows[0].workspace_id;
   assert.equal((await api('/api/merchant/connections/domain', 'POST', { value: 'boutique.example' })).status, 200);
   assert.equal((await api('/api/merchant/connections/shipping', 'POST', { value: 'yalidine' })).status, 200);
   const connections = await api('/api/merchant/connections');

@@ -1,6 +1,6 @@
 // Disposable-schema check for the operations retention task.
 const { spawnSync } = require('node:child_process');
-const { Client } = require('../server/node_modules/pg');
+const { Client } = require('../node_modules/pg');
 
 async function main() {
   if (!process.env.DATABASE_URL || process.env.PGSSLMODE !== 'disable') {
@@ -34,7 +34,7 @@ async function main() {
       (1,decode('01','hex'),decode('02','hex'),decode('03','hex'),now()-interval '1 second',now()),
       (2,decode('04','hex'),decode('05','hex'),decode('06','hex'),now()+interval '10 minutes',now())`);
     const run = spawnSync(process.execPath, ['scripts/retention.js'], {
-      cwd: require('node:path').resolve(__dirname, '../server'),
+      cwd: require('node:path').resolve(__dirname, '..'),
       env: { ...process.env, PGSCHEMA: schema, MIGRATION_DATABASE_URL: process.env.DATABASE_URL },
       encoding: 'utf8', timeout: 30000, windowsHide: true
     });

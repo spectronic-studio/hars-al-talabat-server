@@ -9,17 +9,18 @@
     { name: 'تجميل', theme: { '--color-primary': '#704C66', '--color-accent': '#DDA7B7', '--color-background': '#FCF8FA' } }
   ];
   const TEMPLATES = [
-    ['editorial-quiet', 'تحريري هادئ', 'عرض متوازن للمنتجات والهوية'],
-    ['boutique-atelier', 'بوتيك أنيق', 'غلاف واسع وصور بارزة'],
-    ['catalog-clear', 'كتالوج عملي', 'شبكة كثيفة لتصفح منتجات كثيرة'],
-    ['fashion-runway', 'مدرج الموضة', 'صور طولية وعناوين جريئة للمجموعات'],
-    ['beauty-studio', 'استوديو الجمال', 'مساحات ناعمة وصور بإطار مقوس'],
-    ['tech-slate', 'تقنية داكنة', 'شبكة دقيقة وبطاقات منتجات مضغوطة'],
-    ['artisan-pantry', 'دار الحرف', 'ألوان ترابية وتوزيع عضوي للمنتجات'],
-    ['heritage-luxe', 'تراث فاخر', 'إطارات كلاسيكية وعرض فاخر للمنتجات'],
-    ['modern-pro', 'أعمال عصرية', 'شبكة منظمة وهوية مهنية معاصرة'],
-    ['electro-circuit', 'دائرة كهربائية', 'تخطيط صناعي واضح للأجهزة الكهربائية'],
-    ['digital-workspace', 'مساحة رقمية', 'واجهة رقمية لمتاجر الحواسيب والبرمجيات']
+    ['editorial-quiet', 'تحريري هادئ', 'أساسي مجاني · واجهة متوازنة وهوية كلاسيكية هادئة'],
+    ['catalog-clear', 'كتالوج واضح', 'أساسي مجاني · عرض عملي لمتاجر المنتجات المتنوعة'],
+    ['modern-pro', 'متجر احترافي', 'أساسي مجاني · تصميم نظيف مناسب لبداية النشاط'],
+    ['boutique-atelier', 'بوتيك أتيليه', 'أزياء فاخرة وبوتيك بصورة تحريرية راقية'],
+    ['fashion-runway', 'مدرج الموضة', 'ملابس عصرية وشبابية ومجموعات موسمية'],
+    ['beauty-studio', 'استوديو الجمال', 'عطور ومستحضرات عناية وتجميل'],
+    ['tech-slate', 'تقنية داكنة', 'إلكترونيات وإكسسوارات تقنية'],
+    ['artisan-pantry', 'دار الحرف', 'حرف يدوية وأطعمة ومنتجات محلية'],
+    ['heritage-luxe', 'دار الإرث', 'ساعات وعطور وملابس بطابع Old Money'],
+    ['electro-circuit', 'دائرة كهربائية', 'أجهزة كهربائية وإلكترونية بتفاصيل صناعية'],
+    ['digital-workspace', 'مساحة رقمية', 'حواسيب وبرمجيات ومنتجات رقمية'],
+    ['playroom-kids', 'عالم الصغار', 'ألعاب أطفال وهدايا وملابس للصغار']
   ];
   const TEMPLATE_PALETTES = {
     'editorial-quiet': { primary: '#354b41', accent: '#c5aa82', background: '#f6f2e9', surface: '#fffdf8', text: '#242b27', muted: '#58635b', border: '#ded7c8' },
@@ -32,16 +33,17 @@
     'heritage-luxe': { primary: '#d9b77b', accent: '#a87b49', background: '#241820', surface: '#35242e', text: '#f7eddd', muted: '#d1bcb0', border: '#664b53' },
     'modern-pro': { primary: '#146b62', accent: '#c1dfd4', background: '#f1f5f3', surface: '#ffffff', text: '#182c29', muted: '#4f635e', border: '#d2ded9' },
     'electro-circuit': { primary: '#ffb629', accent: '#f7d578', background: '#191c20', surface: '#262b31', text: '#f4f3ec', muted: '#b9bec4', border: '#434951' },
-    'digital-workspace': { primary: '#635bdb', accent: '#b9b5ff', background: '#f1f0ff', surface: '#ffffff', text: '#242247', muted: '#555575', border: '#d8d6f1' }
+    'digital-workspace': { primary: '#635bdb', accent: '#b9b5ff', background: '#f1f0ff', surface: '#ffffff', text: '#242247', muted: '#555575', border: '#d8d6f1' },
+    'playroom-kids': { primary: '#e4775c', accent: '#ffd398', background: '#fff7ed', surface: '#fffdf8', text: '#382e43', muted: '#6f6476', border: '#eadccd' }
   };
   const TEMPLATE_GROUPS = {
-    'editorial-quiet':'general', 'boutique-atelier':'general', 'catalog-clear':'general',
+    'editorial-quiet':'general', 'boutique-atelier':'luxury', 'catalog-clear':'general',
     'fashion-runway':'fashion', 'beauty-studio':'beauty', 'tech-slate':'tech', 'artisan-pantry':'artisan',
-    'heritage-luxe':'luxury', 'modern-pro':'business', 'electro-circuit':'electrical', 'digital-workspace':'digital'
+    'heritage-luxe':'luxury', 'modern-pro':'business', 'electro-circuit':'electrical', 'digital-workspace':'digital', 'playroom-kids':'kids'
   };
   const GROUP_LABELS = {
     general:'عام', fashion:'أزياء', beauty:'جمال', tech:'تقنية', artisan:'حرف وأطعمة',
-    luxury:'فخامة كلاسيكية', business:'أعمال', electrical:'كهربائيات', digital:'حواسيب وبرمجيات'
+    luxury:'فخامة كلاسيكية', business:'أعمال', electrical:'كهربائيات', digital:'حواسيب وبرمجيات', kids:'أطفال'
   };
   const DESIGN_FIELDS = [
     ['density', 'المسافات', [['auto','افتراضي'],['comfortable','مريحة'],['compact','مضغوطة'],['spacious','واسعة']]],
@@ -67,7 +69,7 @@
     ['heroPx','ارتفاع الغلاف',180,820]
   ];
   const SECTION_LABELS = { announcement: 'شريط الإعلان', hero: 'الغلاف', categories: 'التصنيفات', featured: 'المختارات', products: 'المنتجات' };
-  const ST = { active: false, tab: 'identity', store: null, categories: [], products: [], moves: [], orders: [], agents: [], queue: null, connections: null, designVersions: [], storeReports: [], attribution: [], analytics: null, expenses: [], campaigns: [], discounts: [], subscription: null, campaign: '', msg: '', tone: '', loading: false };
+  const ST = { active: false, tab: 'identity', store: null, templateAccess: null, categories: [], products: [], moves: [], orders: [], agents: [], queue: null, connections: null, designVersions: [], storeReports: [], attribution: [], analytics: null, expenses: [], campaigns: [], discounts: [], subscription: null, campaign: '', msg: '', tone: '', loading: false };
   const TABS = [
     ['identity', 'الهوية والقالب'], ['categories', 'التصنيفات'], ['products', 'المنتجات'],
     ['inventory', 'المخزون'], ['orders', 'الطلبات'], ['connections', 'ربط الخدمات'], ['growth', 'الروابط والمصادر'], ['reports', 'التقارير والمصاريف'], ['subscription', 'الاشتراك والباقات']
@@ -291,14 +293,16 @@
     ST.loading = true; paint();
     try {
       const optional = path => api(path).catch(e => { if (e.message === 'plan feature unavailable') return null; throw e; });
-      const [s, c, p, m, o, a, an, ex, mk, sub, ag, queue, connections, designVersions, storeReports] = await Promise.all([
+      const [s, c, p, m, o, a, an, ex, mk, sub, ag, queue, connections, designVersions, storeReports, templateAccess] = await Promise.all([
         api('/api/merchant/store'), api('/api/merchant/categories'), api('/api/merchant/products'),
         api('/api/merchant/inventory/moves?limit=30'), api('/api/merchant/orders?limit=30'), api('/api/merchant/attribution?limit=30'),
         optional('/api/merchant/analytics'), optional('/api/merchant/expenses'), optional('/api/merchant/marketing'), api('/api/merchant/subscription'),
         api('/api/merchant/confirmation/agents'), api('/api/merchant/confirmation/queue'), api('/api/merchant/connections'),
-        api('/api/merchant/store/design-versions'), api('/api/merchant/store-reports').catch(() => ({ reports: [] }))
+        api('/api/merchant/store/design-versions'), api('/api/merchant/store-reports').catch(() => ({ reports: [] })),
+        api('/api/merchant/templates')
       ]);
       ST.store = s.store; ST.categories = c.categories; ST.products = p.products;
+      ST.templateAccess = templateAccess;
       ST.moves = m.moves; ST.orders = o.orders; ST.attribution = a.attribution;
       ST.moreOrders = o.orders.length === 30;
       ST.analytics = an; ST.expenses = ex?.expenses || [];
@@ -334,11 +338,28 @@
           </select></label>
         </div>
         <div class="hp-template-list">
-          ${TEMPLATES.map(([id, name, desc]) => `<label class="hp-template" data-template-group="${TEMPLATE_GROUPS[id]}" data-template-search-text="${esc(id + ' ' + name + ' ' + desc)}">
-            <input type="radio" name="template" value="${id}" ${(s.template || 'editorial-quiet') === id ? 'checked' : ''}>
-            <span class="hp-mini" data-template="${id}" style="--mini-primary:${TEMPLATE_PALETTES[id].primary};--mini-accent:${TEMPLATE_PALETTES[id].accent}" aria-hidden="true">${miniLayout()}</span>
-            <strong>${name}</strong><small>${desc}</small>
-          </label>`).join('')}
+          ${TEMPLATES.map(([id, name, desc]) => {
+            const item = ST.templateAccess?.templates?.find(template => template.code === id);
+            const current = (s.template || 'editorial-quiet') === id;
+            const included = !!item?.included;
+            const owned = !!item?.owned;
+            const pending = !!item?.pending;
+            const active = item?.tier === 'basic' || !item?.lifecycleStatus || item.lifecycleStatus === 'active';
+            const available = item?.tier === 'basic' || (active && (included || owned));
+            const badge = item?.lifecycleStatus === 'maintenance' ? 'تحت الصيانة' : item?.lifecycleStatus === 'retired' ? 'متقاعد' : item?.tier === 'basic' ? 'أساسي · مشمول' : included ? 'Pro · كل القوالب' : owned ? 'مشتَرى' : pending ? 'طلب قيد المراجعة' : 'قالب مميز';
+            const action = item?.tier !== 'basic' && !available
+              ? !active ? '<small class="hp-template-note">القالب غير متاح للاختيار أو الشراء حالياً.</small>' : pending ? '<small class="hp-template-note">وصل طلبك، ينتظر مراجعة الدفع.</small>'
+                : item.purchasable ? `<button type="button" class="hp-template-buy" data-template-purchase="${id}">شراء هذا القالب · ${money(item.priceDzd)}</button>`
+                  : '<small class="hp-template-note">سعر القالب لم يحدده مسؤول المنصة بعد.</small>' : '';
+            return `<div class="hp-template-wrap" data-template-wrap>
+              <label class="hp-template" data-template-group="${TEMPLATE_GROUPS[id]}" data-template-search-text="${esc(id + ' ' + name + ' ' + desc)}">
+                <input type="radio" name="template" value="${id}" ${current ? 'checked' : ''} ${!available && !current ? 'disabled' : ''}>
+                <span class="hp-template-badge ${item?.tier === 'basic' ? 'basic' : available ? 'unlocked' : 'premium'}">${badge}</span>
+                <span class="hp-mini" data-template="${id}" style="--mini-primary:${TEMPLATE_PALETTES[id].primary};--mini-accent:${TEMPLATE_PALETTES[id].accent}" aria-hidden="true">${miniLayout()}</span>
+                <strong>${name}</strong><small>${desc}</small>
+              </label>${action}
+            </div>`;
+          }).join('')}
         </div>
         <p class="hp-muted" data-template-empty hidden>لا توجد قوالب مطابقة</p>
         <div class="hp-design-options">
@@ -448,12 +469,18 @@
   }
   function productFields(p = {}) {
     const raw = p.raw_json || {};
+    const layoutEnabled = !!ST.templateAccess?.productLayoutsEnabled;
+    const pageStyle = raw.pageStyle || 'standard';
     return `<label class="hp-field"><span>الاسم *</span><input name="name" required maxlength="200" value="${esc(p.name || '')}"></label>
       <div class="hp-inline"><label class="hp-field"><span>السعر (دج) *</span><input name="price" type="number" min="0" step="0.01" required value="${esc(p.price ?? '')}"></label>
       <label class="hp-field"><span>المخزون *</span><input name="stock" type="number" min="0" step="1" required value="${esc(p.stock ?? 0)}" ${p.id ? 'readonly' : ''}></label></div>
       <label class="hp-field"><span>رمز المنتج (SKU)</span><input name="sku" dir="ltr" maxlength="80" value="${esc(p.sku || '')}"></label>
       <label class="hp-field"><span>رابط مختصر للمنتج</span><input name="slug" dir="ltr" maxlength="120" value="${esc(raw.slug || '')}"></label>
       <label class="hp-field"><span>الوصف</span><textarea name="description" maxlength="1000">${esc(raw.description || '')}</textarea></label>
+      <label class="hp-field"><span>طريقة عرض صفحة المنتج</span><select name="pageStyle" ${layoutEnabled ? '' : 'disabled'}>
+        <option value="standard" ${pageStyle === 'standard' ? 'selected' : ''}>كلاسيكية · متاحة مع القوالب الأساسية</option>
+        ${[['gallery','معرض بصري'],['editorial','قصة تحريرية'],['technical','مواصفات تقنية']].map(([value,label]) => `<option value="${value}" ${pageStyle === value ? 'selected' : ''} ${layoutEnabled ? '' : 'disabled'}>${label}${layoutEnabled ? '' : ' · مميزة'}</option>`).join('')}
+      </select>${layoutEnabled ? '<small class="hp-muted">اختر تنسيقاً مختلفاً لهذا المنتج فقط.</small>' : '<small class="hp-muted">تنسيقات المنتج المميزة تُفتح مع باقة Pro أو بعد شراء قالب مميز وتفعيله.</small>'}</label>
       <label class="hp-field"><span>السعر قبل التخفيض</span><input name="compareAtPrice" type="number" min="0" step="0.01" value="${esc(raw.compareAtPrice ?? '')}"></label>
       <label class="hp-field"><span>التصنيفات</span><select name="categoryIds" multiple size="3">
         ${ST.categories.map(c => `<option value="${esc(c.id)}" ${(p.categoryIds || []).includes(c.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
@@ -880,6 +907,18 @@
   document.addEventListener('click', async e => {
     const root = e.target.closest('#hares-store-panel');
     if (!root) return;
+    const templatePurchase = e.target.closest('[data-template-purchase]');
+    if (templatePurchase) {
+      const template = ST.templateAccess?.templates?.find(item => item.code === templatePurchase.dataset.templatePurchase);
+      if (!template?.purchasable || !confirm(`طلب شراء ${template.name} بسعر ${money(template.priceDzd)}؟`)) return;
+      templatePurchase.disabled = true;
+      try {
+        await api(`/api/merchant/templates/${encodeURIComponent(template.code)}/purchase`, 'POST', {});
+        ST.msg = 'أرسلنا طلب القالب إلى مراجعة المنصة. التفعيل بعد مطابقة الدفع يدوياً.'; ST.tone = 'ok';
+        await load(true);
+      } catch (err) { setMsg(err.message, 'err'); templatePurchase.disabled = false; }
+      return;
+    }
     const cancelConnection = e.target.closest('[data-cancel-connection]');
     if (cancelConnection) {
       try {
@@ -1040,7 +1079,7 @@
     form.querySelectorAll('.hp-template').forEach(card => {
       const matches = (group === 'all' || card.dataset.templateGroup === group) &&
         (!query || (card.dataset.templateSearchText + ' ' + card.textContent).toLowerCase().includes(query));
-      card.hidden = !matches;
+      card.closest('[data-template-wrap]').hidden = !matches;
       if (matches) visible++;
     });
     form.querySelector('[data-template-empty]').hidden = visible > 0;
@@ -1147,6 +1186,7 @@
         const body = { name: val('name'), price: Number(val('price')), stock: Number(val('stock')), sku: val('sku') || undefined,
           slug: val('slug'), description: val('description'), compareAtPrice: val('compareAtPrice') || null,
           categoryIds: fd.getAll('categoryIds'), active: fd.has('active') };
+        if (fd.has('pageStyle')) body.pageStyle = val('pageStyle');
         if (kind === 'product-edit') { body.sku = val('sku'); delete body.stock; }
         const prod = await api(kind === 'product' ? '/api/merchant/products' : `/api/merchant/products/${form.dataset.id}`, kind === 'product' ? 'POST' : 'PATCH', body);
         if (kind === 'product' && val('imageUrl')) await api(`/api/merchant/products/${prod.product.id}/images`, 'POST', { url: val('imageUrl') });

@@ -1,5 +1,24 @@
 # نقطة التوقف — HARES
 
+## M19 — حساب وواجهة مالك المنصة
+
+- دور `platform_owner` محمي عن أدوار موظفي المنصة. ينشأ محلياً عبر `npm run owner:bootstrap --prefix server` بمدخل كلمة مرور مخفي في Terminal، والبريد الافتراضي هو `spectronic.studio1@gmail.com`.
+- أضيفت صفحة `/owner` لإدارة الحسابات التشغيلية، وحالة المتاجر، وصيانة/تقاعد القوالب. `/admin` يبقى لوحة التشغيل ويقبل جلسة المالك كذلك.
+- حذف مساحة العمل دائم ويتطلب slug مطابقاً، مع سجل تدقيق. الصيانة والتقاعد لا يحذفان ملفات القوالب أو سجلات شراء المتاجر.
+- ترحيل M19 (`server/db/schema-m19.sql`) يضيف دور المالك الوحيد وحالة دورة حياة القوالب. يجب تطبيق migration قبل تشغيل الخادم الجديد.
+- دليل الإعداد والصلاحيات: `docs/PLATFORM_OWNER.md`.
+- لم يُنشأ الحساب فعلياً في قاعدة بيانات نشر ولم يُطبق M19 على staging/production؛ يلزم تنفيذ الترحيل والـ bootstrap على قاعدة المنصة المقصودة.
+
+## M18 — استحقاقات القوالب والباقات
+
+- أضيفت 3 قوالب أساسية للخطة المجانية و9 قوالب متخصصة مميزة بعد M20، مع حماية اختيار القالب على الخادم وخيارات مميزة لتنسيق صفحات المنتج.
+- يدير مسؤول المنصة أسعار القوالب وتفعيل الشراء من تبويب «القوالب المميزة». الطلب الفردي ينتظر مراجعة الدفع اليدوية وإدخال مرجع فريد. لا يوجد تكامل دفع آلي.
+- أضيف `server/db/schema-m18.sql` وجداول `template_catalog` و`template_purchases` مع فهارس منع الطلبات/المراجع المكررة. تستحق المتاجر القائمة قالبها المميز الحالي عبر grant من نوع `legacy`.
+- أضيفت واجهة إدارة الأسعار والطلبات في `/admin`، واستحقاقات القوالب إلى لوحة التاجر، وثلاثة تنسيقات PDP مميزة (`gallery`, `editorial`, `technical`).
+- وثيقة التشغيل: `docs/TEMPLATE_SUBSCRIPTION_MODEL.md`.
+- تغييرات قاعدة الاختبار المحلية المؤقتة تمنح Pro لاختبارات القوالب ثم تعيد الخطة المجانية قبل بقية الاختبارات.
+- الحالة: التغييرات غير committed؛ المجلد لا يحتوي مستودع Git صالحاً. لم تطبق على الإنتاج أو staging. الخطوة التالية: اجتياز مجموعة الاختبارات المحلية و`--browser-check` ثم مراجعة الناتج النهائي.
+
 ## الحالة
 
 نجحت اختبارات الرحلة الوظيفية المحلية والمتصفح وبناء HTML وفحص صياغة 55 ملف JavaScript. التفاصيل في [تقرير الواجهة](docs/UI_QA_PHASE1.md) و[خط الأساس](docs/PHASE1_LOCAL_BASELINE.md).
@@ -109,3 +128,53 @@
 - أضيفت انتقالات هادئة مع دعم `prefers-reduced-motion`، وتحسين حالات التركيز وتباين الأسطح والحقول.
 - راجع اللقطات في `docs/ui-qa/desktop-ar.png`, `docs/ui-qa/desktop-ar-dark.png`, و`docs/ui-qa/mobile-ar-dashboard.png`.
 - تحقق البناء والرحلة المحلية بعد آخر تعديل: Phase 1 (68/68)، M3 (40/40)، M4 (50/50)، وفحوص الأمان والنسخ والاستعادة والواجهة والتجارة. لم يتم النشر.
+
+## فصل الواجهات والصفحة العامة
+
+- `site.html` هي الصفحة الرئيسية التعريفية؛ يقدم الخادم هذه الصفحة في `/` و`/about`، بينما انتقلت لوحة التاجر إلى `/merchant` ومدخل الفريق إلى `/team`.
+- لوحة المنصة `/admin` مستقلة بجلستها وتصميمها، وتستمر واجهة الزبون على `/s/:slug` وروابط `/o/` و`/c/` القديمة.
+- ميّزت مساحة الموظف بصرياً، وربطت الأقسام المرئية بالدور وصلاحيات `orders:write` و`settings:write`. الخادم يبقى نقطة فرض الصلاحيات.
+- أضيفت خريطة الموقع العامة وSEO للصفحة الرئيسية؛ عند استخدام نطاق غير الحالي يجب تحديث canonical و`HARES_PUBLIC_ORIGIN`.
+- نتائج التحقق: Phase 1 ‏68/68، M3 ‏41/41، M4 ‏50/50، اختبار RTL/LTR والتجاوب والصفحة العامة وإدارة المنصة ودخول الموظف، بالإضافة إلى رحلة المتجر والطلب والتأكيد.
+- لم يحدث نشر.
+
+## واجهة فريق مستقلة — آخر تحديث
+
+- فصلت `/team` إلى صفحة دخول وتطبيق مستقلين في `team.html` و`server/static/team.css` و`server/static/team.js`؛ لم تعد تحمّل حزمة لوحة التاجر. سجّلت ملفات الأصول والمسار في `server/server.js`.
+- واجهة الفريق تدعم اختيار عضوية الموظف، عرض وبحث وتصفية الطلبات، تفاصيل الطلب، فتح واتساب وتسجيل التواصل، تأكيد الطلب أو تسجيل تعذّر تأكيده، ونقل المؤكد إلى التجهيز. القارئ لا يرى أزرار التغيير، وAPI تظل تفرض الصلاحية فعلياً.
+- حدّثت اختبار المتصفح ليغطي شاشة دخول الفريق المنفصلة، وتسجيل الدخول كموظف، تأكيد طلب حقيقي في قاعدة الاختبار، ودخول قارئ مع التحقق من إخفاء أفعال التغيير. أضيفت لقطتا `docs/ui-qa/employee-ar-dashboard.png` و`docs/ui-qa/employee-ar-mobile.png`.
+- التحقق: `node --check` لملفات JS المعدلة، و`npm run test:local --prefix server -- --browser-check` نجح بكود خروج 0. Phase 1 ‏68/68، M3 ‏41/41، M4 ‏50/50، ونجحت رحلات القوالب والتجارة والنسخ/الاستعادة و2FA وحد الطلبات بين عمليتي خادم والمتصفح، ومنها فصل الفريق والقراءة فقط.
+- لم يحدث نشر. يبقى نطاق الفريق مركزاً على العمليات اليومية للطلبات؛ إدارة القوالب والمنتجات والاشتراكات تبقى لدى المالك في `/merchant`.
+
+## محاكاة عزل المتاجر والقوالب — آخر تحديث
+
+- وسّعت `tests/browser-local-check.js` لإنشاء عشرة مستخدمين ومساحات عمل ومتاجر منفصلة على قاعدة PGlite المؤقتة، ولكل متجر قالب ومنتج فريدان.
+- تحققت من ظهور بيانات كل متجر وحدها، نجاح قراءة منتجه من API ورفض منتج متجر آخر بـ404، CSP nonce، وعمل صفحة المتجر وصفحة المنتج في Edge على 1280 و390px بلا تجاوز أفقي. نجحت القوالب العشرة: editorial, atelier, catalog, runway, beauty, tech, artisan, heritage, pro, electro؛ واختبرت `digital-workspace` بتبديل قالب متجر الاختبار الأول بعد الدورة.
+- التحقق الكامل `npm run test:local --prefix server -- --browser-check` انتهى بكود خروج 0: Phase 1 68/68، M3 41/41، M4 50/50، الأمن والنسخ/الاستعادة، وواجهات المتصفح بما فيها عزل المتاجر والقوالب.
+- تقرير الأدلة والحدود: `docs/MULTISTORE_TEMPLATE_SIMULATION.md`. لقطات القوالب: `docs/ui-qa/multi-store-<template>.png`، بما فيها `multi-store-digital-workspace.png`.
+- هذا اختبار محلي معزول فقط؛ لا نشر أو اتصال بقاعدة الإنتاج.
+# SOOS direction follow-up — M20 and owner reports
+
+## Goal and acceptance
+- Surface store abuse reports in the dedicated platform-owner area and provide owner-only review actions.
+- Add a purpose-built children's storefront template without changing the shared commerce engine or existing template entitlements.
+- Keep schema change additive and make the backup restore check understand the new migration.
+
+## Files changed
+- `server/pages-owner-reports.js`, `server/pages-owner.js`, `server/server.js`: dedicated `/owner/reports` route and responsive RTL review UI using existing platform report APIs.
+- `server/db/schema-m20.sql`, `server/db/migrate.js`, `server/db/store-data.js`, `server/db/template-access.js`, `server/server.js`, `server/scripts/bootstrap-platform-owner.js`: M20 registration and `playroom-kids` template allowlisting.
+- `server/storefront-scenes.js`, `server/storefront-artwork.js`, `server/static/store-scenes.css`: original children's hero, product composition, illustration, and responsive styling.
+- `server/scripts/restore-check.js`: applies M20 in isolated restore verification.
+- `tests/platform-owner-page-check.js`, `tests/m4-platform-check.js`, `tests/functional-local-smoke.js`, `tests/browser-local-check.js`: report and template coverage.
+- `docs/STORE_TEMPLATES.md`: added template description.
+
+## Verification
+- `npm run test:local --prefix server`: passed after M20, including Phase 1 (68/68), M3 (41/41), M4 (62/62), migration repeat, backup restore, shared rate limiting, the owner reports page/API, and twelve template render/layout-style checks.
+- `npm run test:security --prefix server`: passed (password hashing, TOTP, IP trust, backup encryption and release preflight checks).
+- `node --check` passed for changed server, migration, dashboard and test JavaScript.
+- Browser suite was attempted multiple times and stops at its merchant navigation setup waiting for `#hares-store-panel [data-hp-tab]`; error state shows the store-setup/PIN/tour surface. It does not reach template viewport tests, so browser visual verification remains incomplete.
+
+## Risks / next step
+- No production database was changed and no deployment occurred. M20 must be applied through the normal reviewed migration process before serving `playroom-kids` in any deployed environment.
+- Git metadata is unavailable in this workspace; changes are uncommitted and have no commit hash.
+- Finish browser verification and inspect the final diff/status when a Git checkout becomes available.

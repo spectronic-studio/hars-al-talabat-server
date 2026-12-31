@@ -80,6 +80,12 @@ function categoryIllustration(kind, i, cover = false) {
     <path d="M174 208 Q192 133 300 126 Q408 133 426 208" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="5"/>
     <g transform="rotate(-12 174 340)"><rect x="120" y="264" width="105" height="160" rx="38" fill="url(#${id})" stroke="${p[2]}" stroke-width="7"/><rect x="139" y="282" width="69" height="122" rx="28" fill="${p[2]}"/></g>
     <g transform="rotate(12 426 340)"><rect x="375" y="264" width="105" height="160" rx="38" fill="url(#${id})" stroke="${p[2]}" stroke-width="7"/><rect x="392" y="282" width="69" height="122" rx="28" fill="${p[2]}"/></g>`
+    : kind === 'kids' ? `
+    <path d="M115 390h370v42H115z" fill="${p[2]}" opacity=".75"/>
+    <path d="M140 390V235l95-88 98 88v155z" fill="url(#metal)" stroke="${p[2]}" stroke-width="5"/>
+    <rect x="196" y="285" width="78" height="105" rx="12" fill="${p[0]}" stroke="${p[2]}" stroke-width="4"/>
+    <path d="M325 350l56-126 56 126z" fill="${p[1]}" stroke="${p[2]}" stroke-width="5"/><circle cx="381" cy="204" r="32" fill="${p[0]}" stroke="${p[2]}" stroke-width="5"/>
+    <path d="M383 207l11-20" stroke="${p[2]}" stroke-width="5" stroke-linecap="round"/><circle cx="156" cy="140" r="12" fill="${p[1]}"/><path d="M460 114l12 25 27 4-20 19 5 27-24-13-24 13 5-27-20-19 27-4z" fill="${p[0]}" stroke="${p[2]}" stroke-width="3"/>`
     : `
     <path d="M204 165 H396 L409 401 Q409 438 376 447 H224 Q191 438 191 401Z" fill="url(#${id})" stroke="${p[2]}" stroke-width="4"/>
     <g fill="${p[2]}" opacity=".55">${Array.from({length: 45}, (_, n) => `<ellipse cx="${210 + (n % 9) * 22}" cy="${190 + Math.floor(n / 9) * 48}" rx="7" ry="11" transform="rotate(${n * 19} ${210 + (n % 9) * 22} ${190 + Math.floor(n / 9) * 48})"/>`).join('')}</g>
@@ -101,7 +107,8 @@ function audienceIllustration(kind, i, cover = false) {
     heritage: [['#49352f','#d2ae6b','#79563c'],['#523443','#d4b78a','#8b6657']],
     modern: [['#cbded5','#438878','#285d50'],['#d7ddd5','#748c81','#40594d']],
     electro: [['#30343a','#e8a928','#626871'],['#373d44','#d5ad4f','#525c66']],
-    digital: [['#d5d2ff','#6258ce','#302c73'],['#c6d8ff','#526ccb','#293e8d']]
+    digital: [['#d5d2ff','#6258ce','#302c73'],['#c6d8ff','#526ccb','#293e8d']],
+    kids: [['#ffe0c4','#ff9c79','#6d568f'],['#d9f0de','#7fc6a0','#507eb3']]
   };
   const p = colors[kind][i % 2];
   const art = kind === 'heritage' ? `

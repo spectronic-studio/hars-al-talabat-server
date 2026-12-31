@@ -80,8 +80,17 @@ async function updatePlan(code, body) {
   const order = Number(body.orderLimit), product = Number(body.productLimit);
   if (![order,product].every(n => Number.isSafeInteger(n) && n>=0 && n<=2147483647) ||
       typeof body.marketing !== 'boolean' || typeof body.reports !== 'boolean') throw fail(400, 'invalid plan limits');
+  const current = await query('SELECT features FROM plans WHERE code=$1', [code]);
+  if (!current.rowCount) throw fail(404, 'unknown plan');
+  const features = { ...(current.rows[0].features || {}), marketing: body.marketing, reports: body.reports };
+  for (const [input, key] of [['premiumTemplates','premium_templates'],['advancedProductPages','advanced_product_pages']]) {
+    if (body[input] !== undefined) {
+      if (typeof body[input] !== 'boolean') throw fail(400, 'invalid plan features');
+      features[key] = body[input];
+    }
+  }
   const r = await query('UPDATE plans SET order_limit=$2,product_limit=$3,features=$4::jsonb WHERE code=$1 RETURNING *',
-    [code,order,product,JSON.stringify({ marketing: body.marketing, reports: body.reports })]);
+    [code,order,product,JSON.stringify(features)]);
   if (!r.rowCount) throw fail(404, 'unknown plan');
   return r.rows[0];
 }

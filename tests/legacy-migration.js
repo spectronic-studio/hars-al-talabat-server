@@ -8,7 +8,7 @@ const os = require('os');
 const net = require('net');
 const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
-const { Pool } = require(path.join(__dirname, '..', 'server', 'node_modules', 'pg'));
+const { Pool } = require(path.join(__dirname, '..', 'node_modules', 'pg'));
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SERVER = path.resolve(__dirname, '..', 'server');
