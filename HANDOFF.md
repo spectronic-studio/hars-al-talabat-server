@@ -207,3 +207,13 @@
 
 ### Risks and next step
 - No deployment or production database operation was performed. Changes are local and uncommitted.
+
+## Render release blocker — 2026-12-31
+
+- Commits `5899396` and `6e2c272` reached Render, but their deploys failed before serving the new version.
+- The `6e2c272` log confirms the PostgreSQL TLS issue was passed; startup now fails because migration `2026-12-30-m6-catalog` is absent from the connected database (`assertM6Schema`).
+- Local TLS handling keeps encrypted connections, permits unverified certificates only for Render private Postgres hosts, and verifies ordinary/local and public Render hosts.
+- `db/migrate.js` now uses `MIGRATION_DATABASE_URL` only when run as the migration CLI; importing it in the web server retains the least-privilege `DATABASE_URL`.
+- `npm run test:security` passed; targeted `npm run test:local -- --browser-check` passed including M20 migration repeat, acceptance, tenant isolation, and all twelve template browser layouts at 1280/390/320px.
+- No production database migration was run and no recent backup was verified from this workspace.
+- Next: create/verify an encrypted production backup, run `MIGRATION_DATABASE_URL=<owner URL> npm run migrate` once using the database owner connection and the production `PGSCHEMA`, then trigger a deploy of the latest `main` commit and verify `/api/health` plus the new public/storefront responses.
