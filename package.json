@@ -17,7 +17,7 @@
     "owner:bootstrap": "node scripts/bootstrap-platform-owner.js",
     "test:phase1": "node tests/phase1-acceptance.js",
     "test:local": "node tests/functional-local-smoke.js",
-    "test:security": "node tests/client-ip-check.js && node tests/backup-crypto-check.js && node tests/password-hash-check.js && node tests/totp-check.js && node tests/release-preflight-check.js"
+    "test:security": "node tests/client-ip-check.js && node tests/backup-crypto-check.js && node tests/password-hash-check.js && node tests/totp-check.js && node tests/release-preflight-check.js && node tests/postgres-ssl-check.js"
   },
   "engines": {
     "node": ">=18"

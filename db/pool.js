@@ -1,10 +1,7 @@
 const { Pool } = require('pg');
+const { postgresSslOptions } = require('./postgres-ssl');
 
 const CONNECTION = process.env.DATABASE_URL || '';
-let TLS_SERVERNAME;
-if (CONNECTION) {
-  try { TLS_SERVERNAME = new URL(CONNECTION).hostname || undefined; } catch (_) {}
-}
 if (!CONNECTION) {
   console.warn('تحذير: DATABASE_URL غير مضبوط — المرحلة 1 تتطلب PostgreSQL');
 }
@@ -16,10 +13,11 @@ if (SCHEMA && !/^[a-z_][a-z0-9_]{0,60}$/.test(SCHEMA)) {
 
 const pool = new Pool({
   connectionString: CONNECTION,
-  ssl: process.env.PGSSLMODE === 'disable' ? false : {
-    rejectUnauthorized: true,
-    ...(TLS_SERVERNAME ? { servername: TLS_SERVERNAME } : {})
-  },
+  ssl: postgresSslOptions({
+    connectionString: CONNECTION,
+    sslMode: process.env.PGSSLMODE,
+    isRender: process.env.RENDER === 'true'
+  }),
   options: SCHEMA ? `-c search_path=${SCHEMA},public` : undefined,
   max: Number(process.env.PGPOOL_MAX) || 5,
   idleTimeoutMillis: 20000,
