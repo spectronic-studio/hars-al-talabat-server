@@ -1,0 +1,59 @@
+<!doctype html><html lang="ar" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إدارة المنتجات — HARES</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#F6F1E9;color:#3A322A;font:16px/1.6 system-ui,"Segoe UI",Tahoma,sans-serif;padding:16px}
+.wrap{max-width:960px;margin:0 auto}
+.card{background:#fff;border:1px solid #E4DACB;border-radius:16px;padding:16px;margin-bottom:16px;box-shadow:0 8px 24px #7A5A3C12}
+.row{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;align-items:end}
+.field label{display:block;font-size:12px;color:#8A7E70;margin-bottom:4px;font-weight:600}
+.field input{width:100%;border:1px solid #DDD2BE;border-radius:8px;padding:9px 10px;font:15px system-ui;background:#fff;color:#3A322A}
+.btn{border:0;border-radius:8px;padding:9px 12px;font:700 13px system-ui;cursor:pointer;background:#6E5136;color:#fff}
+.btn:hover{background:#5B432E}.btn.danger{background:#B03A2E}
+table{width:100%;border-collapse:collapse}th,td{padding:8px;border-bottom:1px solid #EFE6D8;text-align:start;font-size:14px}
+.err{color:#B03A2E;font-size:13px;margin:8px 0}
+</style></head><body>
+<div class="wrap">
+  <h1>إدارة المنتجات</h1>
+  <div class="card">
+    <div class="row">
+      <div class="field"><label>اسم المنتج</label><input id="name"></div>
+      <div class="field"><label>SKU</label><input id="sku"></div>
+      <div class="field"><label>السعر</label><input id="price" type="number" min="0"></div>
+      <div class="field"><label>المخزون</label><input id="stock" type="number" min="0"></div>
+      <button class="btn" id="addBtn">إضافة</button>
+    </div>
+    <p id="err" class="err" hidden></p>
+  </div>
+  <div class="card">
+    <table><thead><tr><th>الاسم</th><th>SKU</th><th>السعر</th><th>المخزون</th><th>إجراء</th></tr></thead>
+    <tbody id="tbody"></tbody></table>
+  </div>
+</div>
+<script>
+const err=document.getElementById('err');
+function showErr(m){err.hidden=false;err.textContent=m;}
+async function load(){
+  const r=await fetch('/api/products',{credentials:'same-origin'});
+  const d=await r.json();
+  if(!d.ok){showErr(d.error||'error');return;}
+  const tb=document.getElementById('tbody');tb.innerHTML='';
+  d.products.forEach(p=>{
+    const tr=document.createElement('tr');
+    for(const value of [p.name,p.sku||'-',p.price,p.stock]){const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);}
+    const action=document.createElement('td');const button=document.createElement('button');button.className='btn danger';button.textContent='حذف';action.appendChild(button);tr.appendChild(action);
+    button.onclick=async()=>{await fetch('/api/products/'+encodeURIComponent(p.id),{method:'DELETE',credentials:'same-origin'});load();};
+    tb.appendChild(tr);
+  });
+}
+document.getElementById('addBtn').onclick=async()=>{
+  err.hidden=true;
+  const body={name:document.getElementById('name').value.trim(),sku:document.getElementById('sku').value.trim(),price:Number(document.getElementById('price').value),stock:Number(document.getElementById('stock').value)};
+  const r=await fetch('/api/products',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const d=await r.json();
+  if(!d.ok){showErr(d.error||'error');return;}
+  document.getElementById('name').value='';document.getElementById('sku').value='';document.getElementById('price').value='';document.getElementById('stock').value='';
+  load();
+};
+load();
+</script></body></html>

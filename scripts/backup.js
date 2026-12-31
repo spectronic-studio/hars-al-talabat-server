@@ -3,12 +3,9 @@
 const fs = require('fs');
 const path = require('path');
 const { Pool } = require('pg');
+const backupCrypto = require('./backup-crypto');
 
-const TABLES = [
-  'schema_migrations', 'users', 'sessions', 'workspaces', 'workspace_members',
-  'public_links', 'customers', 'products', 'orders', 'order_events', 'carrier_rates',
-  'expenses', 'audit_logs', 'plans', 'subscriptions'
-];
+const TABLES = require('../db/tables');
 
 function loadEnv() {
   const f = path.join(__dirname, '..', '.env');
@@ -21,11 +18,12 @@ function loadEnv() {
 loadEnv();
 
 (async () => {
+  const key = backupCrypto.keyFromEnv();
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL غير مضبوط');
   const out = process.argv[2] || path.join(__dirname, '..', '..', '..', 'backups',
     'phase1-db-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json');
-  const pool = new Pool({ connectionString: url, ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false } });
+  const pool = new Pool({ connectionString: url, ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true } });
   const dump = { format: 'hars-al-talabat-pg-logical-v1', createdAt: new Date().toISOString(), tables: {} };
   try {
     const client = await pool.connect();
@@ -40,8 +38,19 @@ loadEnv();
     finally { client.release(); }
   } finally { await pool.end(); }
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, JSON.stringify(dump), 'utf8');
+  const tempOut = out + '.tmp-' + require('crypto').randomBytes(8).toString('hex');
+  if (fs.existsSync(out)) throw new Error('ملف النسخة موجود؛ اختر اسماً جديداً لتجنب الاستبدال');
+  let moved = false;
+  try {
+    const fd = fs.openSync(tempOut, 'wx', 0o600);
+    try {
+      fs.writeFileSync(fd, JSON.stringify(backupCrypto.seal(dump, key)), 'utf8');
+      fs.fsyncSync(fd);
+    } finally { fs.closeSync(fd); }
+    fs.renameSync(tempOut, out);
+    moved = true;
+  } finally { if (!moved) { try { fs.unlinkSync(tempOut); } catch (_) {} } }
   const counts = Object.fromEntries(Object.entries(dump.tables).map(([k, v]) => [k, v.length]));
-  console.log('نسخة احتياطية:', out);
+  console.log('نسخة احتياطية مشفرة AES-256-GCM:', out);
   console.log('عدد الصفوف:', JSON.stringify(counts));
 })().catch(e => { console.error('فشل النسخ:', e.message); process.exit(1); });

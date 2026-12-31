@@ -1,0 +1,30 @@
+/* HARES Design System — مكونات مشتركة وحالاتها (Default/Hover/Focus/Active/Disabled/Loading/Error)
+   تعتمد على tokens.css، ولا تحمّل أي خط أو مكتبة إضافية. */
+.ha-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--touch);padding:0 var(--space-4);border:1px solid transparent;border-radius:var(--radius-sm);background:var(--color-primary);color:var(--color-primary-text);font:inherit;font-weight:600;cursor:pointer;transition:background var(--motion-fast) var(--ease)}
+.ha-btn:hover{filter:brightness(.92)}
+.ha-btn:active{transform:translateY(1px)}
+.ha-btn:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
+.ha-btn:disabled,.ha-btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed;transform:none}
+.ha-btn[data-loading="true"]{pointer-events:none;opacity:.7}
+.ha-btn.secondary{background:var(--color-surface);color:var(--color-primary);border-color:var(--color-primary)}
+.ha-btn.danger{background:var(--color-surface);color:var(--color-danger);border-color:var(--color-danger)}
+.ha-input,.ha-select,.ha-textarea{width:100%;min-height:var(--touch);padding:var(--space-2) var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text);font:inherit}
+.ha-input:focus-visible,.ha-select:focus-visible,.ha-textarea:focus-visible{outline:2px solid var(--color-primary);outline-offset:1px}
+.ha-input:disabled,.ha-select:disabled{opacity:.55;cursor:not-allowed}
+.ha-input[aria-invalid="true"],.ha-select[aria-invalid="true"]{border-color:var(--color-danger)}
+.ha-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:var(--space-4);box-shadow:var(--shadow-card)}
+.ha-badge{display:inline-flex;align-items:center;min-height:24px;padding:2px var(--space-2);border-radius:var(--radius-sm);font-size:var(--fs-xs);font-weight:600}
+.ha-badge.ok{background:var(--color-success-bg);color:var(--color-success)}
+.ha-badge.warn{background:var(--color-warning-bg);color:var(--color-warning)}
+.ha-badge.bad{background:var(--color-danger-bg);color:var(--color-danger)}
+.ha-tabs{display:flex;flex-wrap:wrap;gap:var(--space-2);border-block-end:1px solid var(--color-border);padding-block-end:var(--space-2)}
+.ha-tab{min-height:var(--touch);padding:0 var(--space-4);border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text);font:inherit;cursor:pointer}
+.ha-tab[aria-selected="true"]{background:var(--color-primary);border-color:var(--color-primary);color:var(--color-primary-text);font-weight:600}
+.ha-table{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
+.ha-table th,.ha-table td{padding:var(--space-2);text-align:start;border-block-end:1px solid var(--color-border);vertical-align:top}
+.ha-table th{color:var(--color-text-muted);font-weight:600}
+.ha-empty{padding:var(--space-6);text-align:center;color:var(--color-text-muted);border:1px dashed var(--color-border);border-radius:var(--radius-sm)}
+.ha-loading{padding:var(--space-4);color:var(--color-text-muted);font-size:var(--fs-sm)}
+.ha-error{padding:var(--space-3);border:1px solid var(--color-danger);border-radius:var(--radius-sm);background:var(--color-danger-bg);color:var(--color-danger);font-size:var(--fs-sm)}
+.ha-scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){.ha-btn,.ha-input,.ha-tab{transition-duration:0ms!important}}

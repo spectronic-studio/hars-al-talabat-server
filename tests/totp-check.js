@@ -1,0 +1,22 @@
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const totp = require('../server/security/totp');
+
+process.env.HARES_CONNECTION_KEY = crypto.randomBytes(32).toString('hex');
+const secret = totp.generateSecret();
+const at = 1_800_000_000_000;
+const code = totp.codeAt(secret, at);
+assert.equal(code.length, 6);
+assert.equal(totp.verify(secret, code, at), true);
+assert.equal(totp.verify(secret, code, at + 120_000), false);
+assert.equal(totp.verify(secret, 'bad', at), false);
+const userId = crypto.randomUUID();
+const sealed = totp.seal(userId, secret);
+assert.equal(totp.open(userId, { totp_ciphertext: sealed.ciphertext, totp_nonce: sealed.nonce, totp_auth_tag: sealed.authTag }, 'totp_'), secret);
+assert.throws(() => totp.open(crypto.randomUUID(), { totp_ciphertext: sealed.ciphertext, totp_nonce: sealed.nonce, totp_auth_tag: sealed.authTag }, 'totp_'));
+const recovery = totp.recoveryCodes();
+assert.equal(recovery.length, 10);
+assert.equal(new Set(recovery).size, 10);
+assert.match(totp.hashRecovery(recovery[0]), /^[a-f0-9]{64}$/);
+assert.equal(totp.hashRecovery('invalid'), '');
+console.log('PASS TOTP window, validation, encryption, associated user binding and one-time recovery code primitives');

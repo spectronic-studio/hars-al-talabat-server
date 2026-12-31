@@ -81,7 +81,10 @@ function cookieValue(req, name = SESSION_COOKIE) {
   const raw = String(req.headers.cookie || '');
   for (const part of raw.split(';')) {
     const [k, ...v] = part.trim().split('=');
-    if (k === name) return decodeURIComponent(v.join('='));
+    if (k === name) {
+      try { return decodeURIComponent(v.join('=')); }
+      catch (_) { return ''; }
+    }
   }
   return '';
 }

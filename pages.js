@@ -145,6 +145,7 @@ function confirmPage(order, shop, lang, token) {
     confirm: 'Je confirme ma commande', decline: 'Je me désiste',
     doneOk: 'Merci ! Votre commande est confirmée. Le colis partira au plus vite.',
     doneNo: 'Merci, votre désistement est enregistré. Le colis ne sera pas expédié.',
+    closed: 'La boutique a déjà mis à jour cette commande.',
     bad: 'Ce lien est invalide ou expiré.',
     note: 'Votre confirmation est transmise directement à la boutique.',
     errNet: 'Erreur, réessayez.'
@@ -156,6 +157,7 @@ function confirmPage(order, shop, lang, token) {
     confirm: 'أكّد طلبي', decline: 'تراجعت عن الطلب',
     doneOk: 'شكراً لك، تم تأكيد طلبك. سنرسل الطرد قريباً إن شاء الله.',
     doneNo: 'شكراً لك، سجّلنا تراجعك ولن نرسل الطرد.',
+    closed: 'حدّث المتجر حالة هذا الطلب بالفعل.',
     bad: 'هذا الرابط غير صالح أو انتهت صلاحيته.',
     note: 'تأكيدك يصل مباشرة إلى المتجر، بلا مكالمة ولا رسالة إضافية.',
     errNet: 'تعذّر الإرسال، أعد المحاولة.'
@@ -165,10 +167,12 @@ function confirmPage(order, shop, lang, token) {
     return `<!doctype html><html lang="${lang}" dir="${isFr ? 'ltr' : 'rtl'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${L.title}</title>
 <style>body{margin:0;background:#F6F1E9;color:#3A322A;font:16px/1.6 system-ui,"Segoe UI",Tahoma,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px}.card{background:#fff;border:1px solid #E4DACB;border-radius:18px;padding:32px;max-width:420px;text-align:center;box-shadow:0 10px 30px #7A5A3C14}h1{font-size:20px;margin:0 0 8px;color:#5B432E}p{margin:0;color:#7A6E61}</style></head><body><div class="card"><h1>${L.bad}</h1></div></body></html>`;
   }
-  const total = (Number(order.qty) || 1) * (Number(order.unitPrice) || 0) + (Number(order.shipFee) || 0);
+  const total = order.raw_json?.total != null ? Number(order.raw_json.total) :
+    (Number(order.qty) || 1) * (Number(order.unitPrice ?? order.unit_price) || 0) + (Number(order.shipFee ?? order.ship_fee) || 0);
   const money = n => Math.round(Number(n) || 0).toLocaleString('fr-DZ') + (isFr ? ' DA' : ' دج');
   const dec = order.confirmDecision || order.confirm_decision || null;
-  const decision = dec === 'confirmed' ? 'confirmed' : dec === 'declined' ? 'declined' : 'pending';
+  const decision = dec === 'confirmed' ? 'confirmed' : dec === 'declined' ? 'declined' :
+    ['wait', 'new', 'await_confirm'].includes(String(order.status || '').toLowerCase()) ? 'pending' : 'closed';
   const rows = `
     <div class="row"><span>${L.code}</span><strong dir="ltr">${escHtml(order.code || '—')}</strong></div>
     <div class="row"><span>${L.product}</span><strong>${escHtml(order.product || '—')} × ${escHtml(order.qty || 1)}</strong></div>
@@ -180,9 +184,9 @@ function confirmPage(order, shop, lang, token) {
       <button id="no" class="btn no">${L.decline}</button>
     </div>
     <p id="err" class="err" hidden></p>` : `
-    <div class="done ${decision === 'confirmed' ? 'ok' : 'no'}">
+    <div class="done ${decision === 'declined' ? 'no' : 'ok'}">
       <div class="done-icon">${decision === 'confirmed' ? '✓' : '✕'}</div>
-      <p>${decision === 'confirmed' ? L.doneOk : L.doneNo}</p>
+      <p>${decision === 'confirmed' ? L.doneOk : decision === 'declined' ? L.doneNo : L.closed}</p>
     </div>`;
 
   return `<!doctype html><html lang="${lang}" dir="${isFr ? 'ltr' : 'rtl'}"><head>

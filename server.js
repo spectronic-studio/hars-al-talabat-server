@@ -28,12 +28,30 @@ const APP_CANDIDATES = [
 const APP_FILE = APP_CANDIDATES.find(p => fs.existsSync(p)) || APP_CANDIDATES[0];
 
 const mw = require('./middleware');
-const { assertSchema } = require('./db/migrate');
+const { assertM17Schema } = require('./db/migrate');
 const routes = {
   auth: require('./routes/auth'),
   workspace: require('./routes/workspace'),
-  public: require('./routes/public')
+  public: require('./routes/public'),
+  products: require('./routes/products'),
+  store: require('./routes/store'),
+  merchant: require('./routes/merchant'),
+  platform: require('./routes/platform'),
+  analytics: require('./routes/analytics'),
+  metrics: require('./routes/metrics')
 };
+const ASSETS = {
+  '/assets/tokens.css': ['text/css; charset=utf-8', 'tokens.css'],
+  '/assets/components.css': ['text/css; charset=utf-8', 'components.css'],
+  '/assets/store.css': ['text/css; charset=utf-8', 'store.css'],
+  '/assets/store-scenes.css': ['text/css; charset=utf-8', 'store-scenes.css'],
+  '/assets/store.js': ['application/javascript; charset=utf-8', 'store.js'],
+  '/assets/metrics.js': ['application/javascript; charset=utf-8', 'metrics.js'],
+  '/assets/dashboard.css': ['text/css; charset=utf-8', path.join(__dirname, '..', 'styles.store.css')],
+  '/assets/dashboard.js': ['application/javascript; charset=utf-8', path.join(__dirname, '..', 'views', 'dashboard-delta.js')]
+};
+// دلتا لوحة التاجر: تُحقن عند التقديم بعد حزمة التطبيق، بلا تعديل على ملف HTML أو app.js
+const DASHBOARD_DELTA = '<link rel="stylesheet" href="/assets/components.css">\n<link rel="stylesheet" href="/assets/dashboard.css">\n<script src="/assets/dashboard.js" defer></script>\n<script src="/assets/metrics.js" defer></script>\n';
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -53,17 +71,60 @@ const server = http.createServer(async (req, res) => {
       return mw.json(res, dbOk ? 200 : 503, { ok: dbOk, service: 'hars-al-talabat', storage: 'postgres' });
     }
 
-    for (const mod of [routes.auth, routes.workspace, routes.public]) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && p === '/favicon.ico') {
+      res.writeHead(204, mw.SEC_HEADERS);
+      return res.end();
+    }
+
+    if ((req.method === 'GET' || req.method === 'HEAD') && ASSETS[p]) {
+      const [type, file] = ASSETS[p];
+      const fp = path.isAbsolute(file) ? file : path.join(__dirname, 'static', file);
+      if (!fs.existsSync(fp)) return mw.json(res, 404, { ok: false, error: 'not found' });
+      const body = fs.readFileSync(fp);
+      const etag = '"' + require('crypto').createHash('sha256').update(body).digest('hex').slice(0, 24) + '"';
+      const headers = { ...mw.SEC_HEADERS, 'Content-Type': type, 'Cache-Control': 'public, max-age=3600', ETag: etag };
+      if (req.headers['if-none-match'] === etag) {
+        res.writeHead(304, { ETag: etag, 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+        return res.end();
+      }
+      res.writeHead(200, headers);
+      if (req.method === 'HEAD') return res.end();
+      return res.end(body);
+    }
+
+    // analytics/metrics تُقدَّم قبل merchant/platform لأنهما يغلّفان بادئات مساراتهما
+    for (const mod of [routes.analytics, routes.metrics, routes.auth, routes.workspace, routes.public, routes.products, routes.store, routes.merchant, routes.platform]) {
       const done = await mod.handle(req, res, p, url);
       if (done !== false) return;
     }
 
-    if ((req.method === 'GET' || req.method === 'HEAD') && (p === '/' || p === '/index.html' || p === '/app.html')) {
-      if (!fs.existsSync(APP_FILE)) return mw.html(res, 500, '<h1>App bundle missing — run node build.js</h1>');
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...mw.SEC_HEADERS });
-      if (req.method === 'HEAD') return res.end();
-      fs.createReadStream(APP_FILE).pipe(res);
-      return;
+    if ((req.method === 'GET' || req.method === 'HEAD') && (p === '/admin' || p === '/admin.html')) {
+      if (req.method === 'HEAD') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...mw.SEC_HEADERS });
+        return res.end();
+      }
+      return require('./pages-admin').send(res);
+    }
+
+    if ((req.method === 'GET' || req.method === 'HEAD') && (p === '/' || p === '/about' || p === '/about.html' || p === '/landing.html')) {
+      const file = path.join(__dirname, '..', 'site.html');
+      if (!fs.existsSync(file)) return mw.html(res, 500, '<h1>Public site missing</h1>');
+      if (req.method === 'HEAD') return mw.html(res, 200, '');
+      return mw.html(res, 200, fs.readFileSync(file, 'utf8'));
+    }
+
+    if ((req.method === 'GET' || req.method === 'HEAD') && (p === '/products.html' || p === '/storefront.html')) {
+      res.writeHead(308, { ...mw.SEC_HEADERS, Location: p === '/products.html' ? '/merchant' : '/' });
+      return res.end();
+    }
+
+    if ((req.method === 'GET' || req.method === 'HEAD') && (p === '/merchant' || p === '/team' || p === '/app' || p === '/index.html' || p === '/app.html')) {
+      let file = APP_FILE;
+      if (!fs.existsSync(file)) return mw.html(res, 500, '<h1>App bundle missing</h1>');
+      if (req.method === 'HEAD') return mw.html(res, 200, '');
+      let html = fs.readFileSync(file, 'utf8');
+      html = html.replace('</body>', DASHBOARD_DELTA + '</body>');
+      return mw.html(res, 200, html);
     }
 
     return mw.json(res, 404, { ok: false, error: 'not found' });
@@ -79,7 +140,7 @@ const server = http.createServer(async (req, res) => {
     process.exit(1);
   }
   try {
-    await assertSchema();
+    await assertM17Schema();
   } catch (err) {
     console.error('فحص مخطط قاعدة البيانات فشل:', err.message);
     process.exit(1);

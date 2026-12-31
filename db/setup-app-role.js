@@ -16,7 +16,7 @@ if (!ownerUrl || !appPassword || appPassword.length < 24) {
 (async () => {
   const c = new Client({
     connectionString: ownerUrl,
-    ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false }
+    ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true }
   });
   await c.connect();
   try {
@@ -39,6 +39,12 @@ if (!ownerUrl || !appPassword || appPassword.length < 24) {
     // سجل التدقيق للإلحاق فقط على مستوى قاعدة البيانات
     await c.query('REVOKE UPDATE, DELETE, TRUNCATE ON audit_logs FROM hars_app, PUBLIC');
     await c.query('GRANT SELECT, INSERT ON audit_logs TO hars_app');
+    // حركات المخزون للإلحاق فقط: لا يُسمح بتعديل أو حذف أثر الخصم/الإعادة
+    await c.query('REVOKE UPDATE, DELETE, TRUNCATE ON inventory_moves FROM hars_app, PUBLIC');
+    await c.query('GRANT SELECT, INSERT ON inventory_moves TO hars_app');
+    // قياسات الأداء للإلحاق فقط: لا تُعدَّل أو تُحذف من التطبيق
+    await c.query('REVOKE UPDATE, DELETE, TRUNCATE ON perf_metrics FROM hars_app, PUBLIC');
+    await c.query('GRANT SELECT, INSERT ON perf_metrics TO hars_app');
     await c.query('REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM hars_app');
     await c.query('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO hars_app');
     const acl = await c.query("SELECT relname, relacl FROM pg_class WHERE relnamespace='public'::regnamespace AND relname='audit_logs'");

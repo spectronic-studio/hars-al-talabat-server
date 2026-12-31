@@ -108,6 +108,7 @@ async function saveState(wsId, state, baseRev) {
       ids.push(id);
       // لا نغيّر confirm_token لطلب موجود أبداً: يحافظ على روابط /c/ المرسلة
       const existing = await client.query('SELECT confirm_token FROM orders WHERE workspace_id=$1 AND id=$2', [wsId, id]);
+      if (!existing.rowCount) await require('./subscriptions').orderQuota(client, wsId);
       const token = existing.rowCount ? existing.rows[0].confirm_token : null;
       await client.query(UPSERT_SQL, orderToParams(wsId, o, token));
     }

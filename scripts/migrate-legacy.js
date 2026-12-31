@@ -86,7 +86,7 @@ async function run(argv = process.argv.slice(2)) {
   await migrate();
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false },
+    ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true },
     options: poolOptions()
   });
   const client = await pool.connect();
@@ -213,7 +213,7 @@ async function run(argv = process.argv.slice(2)) {
   // مقارنة قبل/بعد من قاعدة البيانات فعلياً
   const check = new Pool({
     connectionString: process.env.DATABASE_URL,
-    ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false },
+    ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true },
     options: poolOptions()
   });
   try {

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#F6F1E9">
+<title>حارس الطلبات | تقليل مرتجعات الدفع عند الاستلام في الجزائر</title>
+<meta name="description" content="استقبل طلبات COD، أكّد مع الزبون قبل الإرسال، وقلّل الطرود المرتجعة. منصة جزائرية بحسابات وحفظ دائم.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%237A5A3C'/><path d='M32 9 15 16v14c0 12 7.5 22.5 17 26 9.5-3.5 17-14 17-26V16L32 9Z' fill='%23F6F1E9'/><path d='m23 32 6 6 13-13' fill='none' stroke='%237A5A3C' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#F6F1E9;--paper:#FFFDF9;--line:#E4DACB;--brown:#5B432E;--brown2:#7A5A3C;--ink:#3A322A;--muted:#7A6E61;--soft:#EFE6D8;--ok:#2E7D4F}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 system-ui,"Segoe UI",Tahoma,sans-serif}
+a{color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+header{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--brown);font-size:17px}
+.mark{width:36px;height:36px;border-radius:11px;background:var(--brown2);color:var(--bg);display:grid;place-items:center;font-size:19px}
+.hact{display:flex;gap:8px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;border-radius:12px;padding:11px 18px;font:700 14px system-ui,"Segoe UI",Tahoma,sans-serif;cursor:pointer;text-decoration:none}
+.btn.primary{background:var(--brown2);color:#fff}
+.btn.primary:hover{background:var(--brown)}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--brown)}
+.lang{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;font-weight:700;color:var(--brown);cursor:pointer}
+.hero{padding:56px 0 38px;text-align:center}
+.pill{display:inline-block;background:var(--soft);color:var(--brown);border-radius:999px;padding:5px 14px;font-size:12.5px;font-weight:800;margin-bottom:16px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.3;margin:0 0 14px;color:var(--brown);max-width:760px;margin-inline:auto}
+.lead{max-width:660px;margin:0 auto 24px;color:var(--muted);font-size:17px}
+.cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.note-sm{color:var(--muted);font-size:12.5px;margin-top:14px}
+section{padding:34px 0}
+h2{font-size:24px;color:var(--brown);margin:0 0 8px}
+.sub{margin:0 0 22px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 8px 24px #7A5A3C0d}
+.card .num{width:32px;height:32px;border-radius:9px;background:var(--soft);color:var(--brown);display:grid;place-items:center;font-weight:800;margin-bottom:12px}
+.card h3{margin:0 0 6px;font-size:16px;color:var(--brown)}
+.card p{margin:0;color:var(--muted);font-size:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.pgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.plan{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column}
+.plan h3{margin:0 0 6px;font-size:15px;color:var(--brown)}
+.plan .price{font-size:20px;font-weight:800;color:var(--brown);margin:0 0 6px}
+.plan .cap{font-size:13px;color:var(--muted);margin:0 0 12px}
+.plan small{color:var(--muted);font-size:11.5px;margin-top:auto}
+.banner{background:#FFF7E8;border:1px solid #E9D2A8;border-radius:14px;padding:14px 18px;color:#7A5A3C;font-size:13.5px;margin-top:16px}
+.list{margin:0;padding-inline-start:20px;color:var(--muted);font-size:14px}
+.list li{margin:6px 0}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--muted);font-size:13px}
+footer p{margin:6px 0}
+@media(max-width:860px){.grid,.pgrid{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}}
+@media(max-width:560px){.grid,.grid2,.pgrid{grid-template-columns:1fr}.hero{padding:36px 0 26px}}
+</style>
+</head>
+<body>
+<header><div class="wrap hrow">
+  <div class="brand"><span class="mark">✓</span><span data-i="brand">حارس الطلبات</span></div>
+  <div class="hact"><button class="lang" id="btnLang">FR</button><a class="btn primary" href="https://hars-al-talabat.onrender.com" data-i="openApp">افتح اللوحة</a></div>
+</div></header>
+
+<div class="wrap">
+  <div class="hero">
+    <span class="pill" data-i="pill">تجارة إلكترونية جزائرية · الدفع عند الاستلام أولاً</span>
+    <h1 data-i="h1">وقّف الطرود المرتجعة قبل ما تخرج من متجرك</h1>
+    <p class="lead" data-i="lead">استقبل طلبات COD من رابط واحد، وأرسل للزبون رابط تأكيد يضغط منه على موبايله قبل الإرسال. اللوحة تتحدّث تلقائياً، وبياناتك محفوظة على خادم دائم بحسابك أنت.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://hars-al-talabat.onrender.com" data-i="start">أنشئ حساب متجرك</a>
+      <a class="btn ghost" href="#pricing" data-i="prices">الباقات والأسعار</a>
+    </div>
+    <p class="note-sm" data-i="heroNote">بلا بطاقة بنكية · بلا بوابة دفع · بلا بيانات تجريبية مفروضة عليك</p>
+  </div>
+
+  <section>
+    <h2 data-i="h2how">كيف يشتغل الحارس؟</h2>
+    <p class="sub" data-i="subhow">ثلاث خطوات واضحة، من غير ربط تلقائي ولا وعود كبيرة</p>
+    <div class="grid">
+      <div class="card"><div class="num">1</div><h3 data-i="s1t">رابط طلب واحد</h3><p data-i="s1p">رابط عام لمتجرك يضعه في المنشورات والبايو. الزبون يملأ الاسم والهاتف والولاية والبلدية، والطلب يدخل لوحتك مباشرة.</p></div>
+      <div class="card"><div class="num">2</div><h3 data-i="s2t">تأكيد قبل الإرسال</h3><p data-i="s2p">تضغط «إرسال» واتساب مرة واحدة برسالة جاهزة تحمل رابط التأكيد. الزبون يؤكّد أو يتراجع بنفسه، والحالة تتحدّث عندك تلقائياً.</p></div>
+      <div class="card"><div class="num">3</div><h3 data-i="s3t">تصدير للناقل</h3><p data-i="s3p">الطلبات المؤكّدة فقط تظهر في بونات الطباعة وملف Yalidine، مع رقم التتبّع وحساب تكلفة الرفض حسب ولايتك.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-i="h2why">لماذا حساب وحفظ دائم؟</h2>
+    <p class="sub" data-i="subwhy">المرحلة 1 تضيف الأمان والاستمرارية فوق الأدوات التي كانت تعمل محلياً</p>
+    <div class="grid2">
+      <div class="card"><h3 data-i="f1t">حساب مالك وموظفين</h3><p data-i="f1p">دخول بالبريد أو الهاتف، أدوار مالك / موظف / قراءة فقط، وجلسات محمية بكوكي HttpOnly.</p></div>
+      <div class="card"><h3 data-i="f2t">عزل كامل بين المتاجر</h3><p data-i="f2p">كل متجر معزول بـ workspace_id خاص به، ولا يستطيع أي حساب قراءة أو تعديل متجر حساب آخر.</p></div>
+      <div class="card"><h3 data-i="f3t">قاعدة بيانات دائمة</h3><p data-i="f3p">PostgreSQL سحابي: طلباتك وإعداداتك وروابط التأكيد تبقى محفوظة ولا تضيع عند إعادة تشغيل الخادم أو تغيّر جهازك.</p></div>
+      <div class="card"><h3 data-i="f4t">سجل وتحكّم ببياناتك</h3><p data-i="f4p">سجل عمليات، تصدير كامل لبيانات حسابك، وحذف الحساب وكل بياناته بكلمة المرور في أي وقت.</p></div>
+    </div>
+  </section>
+
+  <section id="pricing">
+    <h2 data-i="h2price">الباقات المقترحة</h2>
+    <p class="sub" data-i="subprice">هيكل مقترح للمنصة؛ الأسعار أدناه لم تُفعّل بعد ولا توجد مدفوعات الآن</p>
+    <div class="pgrid">
+      <div class="plan"><h3>Free</h3><p class="price">0 دج</p><p class="cap" data-i="p0">30 طلب / شهر · صفحة طلب وتأكيد</p><small data-i="tag">مقترح · غير مطبّق</small></div>
+      <div class="plan"><h3>Starter</h3><p class="price">690 دج/شهر</p><p class="cap" data-i="p1">200 طلب / شهر · تصدير ناقل</p><small data-i="tag">مقترح · غير مطبّق</small></div>
+      <div class="plan"><h3>Growth</h3><p class="price">1,490 دج/شهر</p><p class="cap" data-i="p2">600 طلب / شهر · موظفان وسجل عمليات</p><small data-i="tag">مقترح · غير مطبّق</small></div>
+      <div class="plan"><h3>Business</h3><p class="price">2,990 دج/شهر</p><p class="cap" data-i="p3">1,500 طلب / شهر · عدة متاجر وفريق</p><small data-i="tag">مقترح · غير مطبّق</small></div>
+      <div class="plan"><h3>Enterprise</h3><p class="price" data-i="custom">حسب الحجم</p><p class="cap" data-i="p4">حجم أعلى واتفاق مخصّص</p><small data-i="tag">مقترح · غير مطبّق</small></div>
+    </div>
+    <div class="banner" data-i="priceNote">تنبيه صريح: هذه الباقات مقترحة ولم يُنشأ أي اشتراك أو تحصيل. شاشة «العائد والسعر» داخل اللوحة تعرض 9,900 دج كقيمة افتراضية قابلة للتعديل، والتوفير فيها تقديري مبني على تحسّن متحفّظ بـ 7 نقاط (نطاق 5–10 نقاط منسوب إلى dz-ecom بتاريخ 15/07/2026) وليس ضمان ربح.</div>
+  </section>
+
+  <section>
+    <h2 data-i="h2scope">ما هو خارج النطاق اليوم؟</h2>
+    <ul class="list">
+      <li data-i="l1">لا بوابة دفع ولا PSP؛ الدفع عند الاستلام أولاً، وBaridiMob/CCP يدوياً لاحقاً إن احتجتها.</li>
+      <li data-i="l2">لا ربط تلقائي بواتساب أو إنستغرام (Meta API) ولا ERP ولا فواتير؛ البائع يضغط إرسال الرسالة بنفسه.</li>
+      <li data-i="l3">لا وعود بـ«رفض صفري»: التأكيد يقلّل المخاطر ولا يلغيها، والأجرة وتكلفة الرفض أرقام إرشادية تضبطها أنت.</li>
+    </ul>
+  </section>
+</div>
+
+<footer><div class="wrap">
+  <p><strong data-i="brand">حارس الطلبات</strong> — <span data-i="foot">أداة إدارة طلبات للتجار الجزائريين</span></p>
+  <p><a href="https://hars-al-talabat.onrender.com">hars-al-talabat.onrender.com</a></p>
+</div></footer>
+
+<script>
+(function(){
+  var fr=false;
+  var I={
+    ar:{brand:'حارس الطلبات',openApp:'افتح اللوحة',pill:'تجارة إلكترونية جزائرية · الدفع عند الاستلام أولاً',
+      h1:'وقّف الطرود المرتجعة قبل ما تخرج من متجرك',
+      lead:'استقبل طلبات COD من رابط واحد، وأرسل للزبون رابط تأكيد يضغط منه على موبايله قبل الإرسال. اللوحة تتحدّث تلقائياً، وبياناتك محفوظة على خادم دائم بحسابك أنت.',
+      start:'أنشئ حساب متجرك',prices:'الباقات والأسعار',heroNote:'بلا بطاقة بنكية · بلا بوابة دفع · بلا بيانات تجريبية مفروضة عليك',
+      h2how:'كيف يشتغل الحارس؟',subhow:'ثلاث خطوات واضحة، من غير ربط تلقائي ولا وعود كبيرة',
+      s1t:'رابط طلب واحد',s1p:'رابط عام لمتجرك يضعه في المنشورات والبايو. الزبون يملأ الاسم والهاتف والولاية والبلدية، والطلب يدخل لوحتك مباشرة.',
+      s2t:'تأكيد قبل الإرسال',s2p:'تضغط «إرسال» واتساب مرة واحدة برسالة جاهزة تحمل رابط التأكيد. الزبون يؤكّد أو يتراجع بنفسه، والحالة تتحدّث عندك تلقائياً.',
+      s3t:'تصدير للناقل',s3p:'الطلبات المؤكّدة فقط تظهر في بونات الطباعة وملف Yalidine، مع رقم التتبّع وحساب تكلفة الرفض حسب ولايتك.',
+      h2why:'لماذا حساب وحفظ دائم؟',subwhy:'المرحلة 1 تضيف الأمان والاستمرارية فوق الأدوات التي كانت تعمل محلياً',
+      f1t:'حساب مالك وموظفين',f1p:'دخول بالبريد أو الهاتف، أدوار مالك / موظف / قراءة فقط، وجلسات محمية بكوكي HttpOnly.',
+      f2t:'عزل كامل بين المتاجر',f2p:'كل متجر معزول بـ workspace_id خاص به، ولا يستطيع أي حساب قراءة أو تعديل متجر حساب آخر.',
+      f3t:'قاعدة بيانات دائمة',f3p:'PostgreSQL سحابي: طلباتك وإعداداتك وروابط التأكيد تبقى محفوظة ولا تضيع عند إعادة تشغيل الخادم أو تغيّر جهازك.',
+      f4t:'سجل وتحكّم ببياناتك',f4p:'سجل عمليات، تصدير كامل لبيانات حسابك، وحذف الحساب وكل بياناته بكلمة المرور في أي وقت.',
+      h2price:'الباقات المقترحة',subprice:'هيكل مقترح للمنصة؛ الأسعار أدناه لم تُفعّل بعد ولا توجد مدفوعات الآن',
+      p0:'30 طلب / شهر · صفحة طلب وتأكيد',p1:'200 طلب / شهر · تصدير ناقل',p2:'600 طلب / شهر · موظفان وسجل عمليات',
+      p3:'1,500 طلب / شهر · عدة متاجر وفريق',p4:'حجم أعلى واتفاق مخصّص',custom:'حسب الحجم',tag:'مقترح · غير مطبّق',
+      priceNote:'تنبيه صريح: هذه الباقات مقترحة ولم يُنشأ أي اشتراك أو تحصيل. شاشة «العائد والسعر» داخل اللوحة تعرض 9,900 دج كقيمة افتراضية قابلة للتعديل، والتوفير فيها تقديري مبني على تحسّن متحفّظ بـ 7 نقاط (نطاق 5–10 نقاط منسوب إلى dz-ecom بتاريخ 15/07/2026) وليس ضمان ربح.',
+      h2scope:'ما هو خارج النطاق اليوم؟',
+      l1:'لا بوابة دفع ولا PSP؛ الدفع عند الاستلام أولاً، وBaridiMob/CCP يدوياً لاحقاً إن احتجتها.',
+      l2:'لا ربط تلقائي بواتساب أو إنستغرام (Meta API) ولا ERP ولا فواتير؛ البائع يضغط إرسال الرسالة بنفسه.',
+      l3:'لا وعود بـ«رفض صفري»: التأكيد يقلّل المخاطر ولا يلغيها، والأجرة وتكلفة الرفض أرقام إرشادية تضبطها أنت.',
+      foot:'أداة إدارة طلبات للتجار الجزائريين'},
+    fr:{brand:'Hars Al Talabat',openApp:'Ouvrir le tableau de bord',pill:'E-commerce algérien · paiement à la livraison d’abord',
+      h1:'Arrêtez les colis refusés avant qu’ils ne partent',
+      lead:'Recevez vos commandes COD via un seul lien, envoyez au client un lien de confirmation à ouvrir sur son téléphone avant l’expédition. Le tableau se met à jour automatiquement et vos données restent sur un serveur permanent, dans votre compte.',
+      start:'Créer votre compte boutique',prices:'Offres et tarifs',heroNote:'Sans carte bancaire · sans passerelle de paiement · aucune donnée de démo imposée',
+      h2how:'Comment ça marche ?',subhow:'Trois étapes claires, sans intégration automatique ni promesse excessive',
+      s1t:'Un lien de commande',s1p:'Un lien public pour votre boutique, à mettre dans vos publications et votre bio. Le client saisit nom, téléphone, wilaya et commune ; la commande arrive directement dans votre tableau.',
+      s2t:'Confirmer avant l’envoi',s2p:'Vous cliquez une fois sur « Envoyer » sur WhatsApp avec un message prêt contenant le lien de confirmation. Le client confirme ou se désiste, et le statut se met à jour seul.',
+      s3t:'Exporter vers le transporteur',s3p:'Seules les commandes confirmées apparaissent dans les bons à imprimer et l’export Yalidine, avec le numéro de suivi et le coût estimé d’un refus selon la wilaya.',
+      h2why:'Pourquoi un compte et un stockage permanent ?',subwhy:'La phase 1 ajoute la sécurité et la continuité aux outils qui fonctionnaient en local',
+      f1t:'Propriétaire et employés',f1p:'Connexion par e-mail ou téléphone, rôles propriétaire / employé / lecture seule, et sessions protégées par cookie HttpOnly.',
+      f2t:'Isolation complète des boutiques',f2p:'Chaque boutique est isolée par son workspace_id ; aucun compte ne peut lire ou modifier la boutique d’un autre.',
+      f3t:'Base de données permanente',f3p:'PostgreSQL hébergé : commandes, réglages et liens de confirmation restent enregistrés après redémarrage ou changement d’appareil.',
+      f4t:'Journal et contrôle de vos données',f4p:'Journal d’activité, export complet de votre compte et suppression du compte et de toutes ses données par mot de passe.',
+      h2price:'Offres proposées',subprice:'Structure proposée ; ces tarifs ne sont pas activés et aucun paiement n’est encaissé',
+      p0:'30 commandes / mois · page de commande et confirmation',p1:'200 commandes / mois · export transporteur',
+      p2:'600 commandes / mois · 2 employés et journal',p3:'1 500 commandes / mois · plusieurs boutiques et équipe',
+      p4:'Volume plus élevé et accord sur mesure',custom:'Selon le volume',tag:'Proposé · non appliqué',
+      priceNote:'Note explicite : ces offres sont proposées, aucun abonnement ni encaissement n’existe. L’écran « Valeur et tarif » affiche 9 900 DA par défaut, valeur modifiable ; l’économie estimée repose sur un gain prudent de 7 points (fourchette 5–10 points attribuée à dz-ecom le 15/07/2026) et n’est pas une garantie de résultat.',
+      h2scope:'Hors périmètre aujourd’hui',
+      l1:'Aucune passerelle ni PSP : paiement à la livraison d’abord, BaridiMob/CCP manuellement plus tard si besoin.',
+      l2:'Aucune connexion automatique à WhatsApp ou Instagram (Meta API), ni ERP ni facturation ; le vendeur envoie le message lui-même.',
+      l3:'Aucune promesse de « zéro refus » : la confirmation réduit le risque sans l’éliminer ; les frais et le coût de refus sont indicatifs et réglables.',
+      foot:'Outil de gestion de commandes pour les commerçants algériens'}
+  };
+  function apply(){
+    var d=I[fr?'fr':'ar'];
+    document.documentElement.lang=fr?'fr':'ar';
+    document.documentElement.dir=fr?'ltr':'rtl';
+    document.querySelectorAll('[data-i]').forEach(function(el){ var k=el.getAttribute('data-i'); if(d[k]) el.textContent=d[k]; });
+    document.getElementById('btnLang').textContent=fr?'عربي':'FR';
+  }
+  document.getElementById('btnLang').addEventListener('click',function(){fr=!fr;apply();});
+  apply();
+})();
+</script>
+</body>
+</html>

@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Pool } = require('pg');
+const backupCrypto = require('./backup-crypto');
 
 function loadEnv() {
   const f = path.join(__dirname, '..', '.env');
@@ -34,17 +35,42 @@ function sig(rows) {
 (async () => {
   const file = process.argv[2];
   if (!file) throw new Error('مرّر مسار ملف النسخة الاحتياطية');
-  const dump = JSON.parse(fs.readFileSync(file, 'utf8'));
-  if (dump.format !== 'hars-al-talabat-pg-logical-v1') throw new Error('صيغة نسخة غير معروفة');
+  const dump = backupCrypto.open(JSON.parse(fs.readFileSync(file, 'utf8')));
   const schema = 'restore_check_' + Date.now().toString(36);
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false } });
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true } });
   const client = await pool.connect();
   let ok = true;
   try {
     await client.query('CREATE SCHEMA ' + ident(schema));
     await client.query('SET search_path TO ' + ident(schema) + ', public');
     const ddl = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
+    const additiveDdl = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-additive.sql'), 'utf8');
+    const m4Ddl = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m4.sql'), 'utf8');
+    const m5Ddl = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m5.sql'), 'utf8');
+    const m6Ddl = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m6.sql'), 'utf8');
+    const m7Ddl = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m7.sql'), 'utf8');
+    const m8Ddl = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m8.sql'), 'utf8');
+    const m9Ddl = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m9.sql'), 'utf8');
+    const m10Ddl = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m10.sql'), 'utf8');
     await client.query(ddl);
+    await client.query(additiveDdl);
+    await client.query(m4Ddl);
+    await client.query(m5Ddl);
+    await client.query(m6Ddl);
+    await client.query(m7Ddl);
+    await client.query(m8Ddl);
+    await client.query(m9Ddl);
+    await client.query(m10Ddl);
+    await client.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m11.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m12.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m13.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m14.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m15.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m16.sql'), 'utf8'));
+    await client.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema-m17.sql'), 'utf8'));
+    // تفريغ بيانات البذور داخل المخطط المعزول قبل استعادة النسخة 1:1
+    const tabList = require('../db/tables');
+    await client.query('TRUNCATE ' + tabList.map(ident).join(', ') + ' RESTART IDENTITY CASCADE');
     for (const [table, rows] of Object.entries(dump.tables)) {
       if (!Array.isArray(rows) || !rows.length) continue;
       const cols = Object.keys(rows[0]);

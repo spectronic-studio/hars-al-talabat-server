@@ -2,8 +2,9 @@ const crypto = require('crypto');
 const { query } = require('./db/pool');
 const auth = require('./auth');
 const perms = require('./permissions');
+const { clientIp } = require('./client-ip');
 
-const CSP = "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const SEC_HEADERS = {
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
@@ -13,25 +14,21 @@ const SEC_HEADERS = {
   'Content-Security-Policy': CSP
 };
 
-function clientIp(req) {
-  const cf = String(req.headers['cf-connecting-ip'] || '').trim();
-  if (cf) return cf;
-  const real = String(req.headers['x-real-ip'] || '').trim();
-  if (real) return real;
-  const hops = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean);
-  if (hops.length) return hops[hops.length - 1];
-  return String(req.socket?.remoteAddress || 'unknown').replace(/^::ffff:/, '');
-}
-const rateHits = new Map();
-function rateLimited(req, max = 12, windowMs = 60000, bucket = '') {
-  const key = bucket ? `${bucket}:${clientIp(req)}` : clientIp(req);
-  const now = Date.now();
-  const arr = (rateHits.get(key) || []).filter(t => now - t < windowMs);
-  if (arr.length >= max) { rateHits.set(key, arr); return true; }
-  arr.push(now);
-  rateHits.set(key, arr);
-  if (rateHits.size > 8000) rateHits.clear();
-  return false;
+async function rateLimited(req, max = 12, windowMs = 60000, bucket = '') {
+  const key = crypto.createHash('sha256').update(`${bucket}:${clientIp(req)}`).digest('hex');
+  try {
+    const r = await query(`INSERT INTO rate_limit_windows(key_hash,window_started_at,hits,expires_at)
+      VALUES($1,now(),1,now()+($2 * interval '1 millisecond'))
+      ON CONFLICT(key_hash) DO UPDATE SET
+        window_started_at=CASE WHEN rate_limit_windows.window_started_at <= now()-($2 * interval '1 millisecond') THEN now() ELSE rate_limit_windows.window_started_at END,
+        hits=CASE WHEN rate_limit_windows.window_started_at <= now()-($2 * interval '1 millisecond') THEN 1 ELSE rate_limit_windows.hits+1 END,
+        expires_at=CASE WHEN rate_limit_windows.window_started_at <= now()-($2 * interval '1 millisecond') THEN now()+($2 * interval '1 millisecond') ELSE rate_limit_windows.expires_at END
+      RETURNING hits`, [key, Math.max(1, Number(windowMs) || 60000)]);
+    return Number(r.rows[0]?.hits || 0) > Math.max(1, Number(max) || 1);
+  } catch (_) {
+    // Fail closed if the shared abuse-control store is unavailable.
+    return true;
+  }
 }
 
 function json(res, code, obj, extra = {}) {
@@ -39,9 +36,13 @@ function json(res, code, obj, extra = {}) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', ...SEC_HEADERS, ...extra });
   res.end(body);
 }
-function html(res, code, body) {
-  res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', ...SEC_HEADERS });
-  res.end(body);
+function html(res, code, body, extra = {}) {
+  const nonce = crypto.randomBytes(18).toString('base64');
+  const safeBody = String(body).replace(/<script\b(?![^>]*\bsrc\s*=)([^>]*)>/gi,
+    (tag, attrs) => `<script nonce="${nonce}"${attrs}>`);
+  res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', ...SEC_HEADERS,
+    'Content-Security-Policy': CSP.replace("script-src 'self'", `script-src 'self' 'nonce-${nonce}'`), ...extra });
+  res.end(safeBody);
 }
 function readBody(req, limit = 3 * 1024 * 1024) {
   return new Promise((resolve, reject) => {

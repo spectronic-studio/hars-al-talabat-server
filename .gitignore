@@ -1,0 +1,23 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dependencies and disposable local database files
+**/node_modules/
+dev-db/data/
+
+# Database snapshots contain customer and merchant data
+backups/
+**/*.json.enc
+# Legacy local state and test link can contain merchant/customer tokens
+server/data/store.json
+server/data/test-link.txt
+
+# Temporary output
+*.tmp
+*.tmp-*
+npm-debug.log*

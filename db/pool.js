@@ -12,7 +12,7 @@ if (SCHEMA && !/^[a-z_][a-z0-9_]{0,60}$/.test(SCHEMA)) {
 
 const pool = new Pool({
   connectionString: CONNECTION,
-  ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false },
+  ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true },
   options: SCHEMA ? `-c search_path=${SCHEMA},public` : undefined,
   max: Number(process.env.PGPOOL_MAX) || 5,
   idleTimeoutMillis: 20000,

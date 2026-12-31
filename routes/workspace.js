@@ -4,6 +4,8 @@ const auth = require('../auth');
 const mw = require('../middleware');
 const ord = require('../db/orders');
 const perms = require('../permissions');
+const stateMachine = require('../db/order-state');
+const platformData = require('../db/platform-data');
 
 function validId(v) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || '')); }
 function publicKey() { return crypto.randomBytes(16).toString('hex'); }
@@ -98,7 +100,7 @@ async function handle(req, res, p) {
         const latest = await ord.getState(ctx.workspace.id);
         return mw.json(res, 409, { ok: false, error: 'conflict', ...latest });
       }
-      if (err.status === 400) return mw.json(res, 400, { ok: false, error: err.message });
+      if (err.status) return mw.json(res, err.status, { ok: false, error: err.message });
       throw err;
     }
   }
@@ -120,7 +122,7 @@ async function handle(req, res, p) {
     if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
     const ctx = await mw.requireAuth(req, res);
     if (!ctx) return;
-    if (mw.rateLimited(req, 10, 60000, 'ws_create')) return mw.json(res, 429, { ok: false, error: 'rate limited' });
+    if (await mw.rateLimited(req, 10, 60000, 'ws_create')) return mw.json(res, 429, { ok: false, error: 'rate limited' });
     const body = await mw.readBody(req, 8192);
     const name = String(body.name || 'متجري').trim().slice(0, 80) || 'متجري';
     const lang = body.lang === 'fr' ? 'fr' : 'ar';
@@ -174,31 +176,47 @@ async function handle(req, res, p) {
       const body = await mw.readBody(req, 8192);
       const target = String(body.userId || '');
       if (!validId(target)) return mw.json(res, 400, { ok: false, error: 'invalid user id' });
-      const cur = await query('SELECT role, permissions FROM workspace_members WHERE workspace_id=$1 AND user_id=$2', [wsId, target]);
-      if (!cur.rowCount) return mw.json(res, 404, { ok: false, error: 'not found' });
-      const nextRole = body.role == null ? cur.rows[0].role : (['owner','staff','readonly'].includes(body.role) ? body.role : null);
-      if (!nextRole) return mw.json(res, 400, { ok: false, error: 'invalid role' });
-      if (target === ctx.session.user_id && nextRole !== 'owner') return mw.json(res, 400, { ok: false, error: 'لا يمكن تقليل صلاحية المالك الوحيد' });
-      if (cur.rows[0].role === 'owner' && nextRole !== 'owner') {
-        const cnt = await query('SELECT COUNT(*)::int AS c FROM workspace_members WHERE workspace_id=$1 AND role=\'owner\'', [wsId]);
-        if (cnt.rows[0].c <= 1) return mw.json(res, 400, { ok: false, error: 'لا يمكن إزالة المالك الوحيد' });
-      }
-      const nextPerms = body.permissions == null ? cur.rows[0].permissions : perms.sanitizeOverrides(body.permissions);
-      await query('UPDATE workspace_members SET role=$3, permissions=$4::jsonb WHERE workspace_id=$1 AND user_id=$2',
-        [wsId, target, nextRole, JSON.stringify(nextPerms)]);
+      const changed = await withTx(async c => {
+        await c.query('SELECT id FROM workspaces WHERE id=$1 FOR UPDATE', [wsId]);
+        const actor = await c.query('SELECT role FROM workspace_members WHERE workspace_id=$1 AND user_id=$2 FOR UPDATE', [wsId, ctx.session.user_id]);
+        if (!actor.rowCount || actor.rows[0].role !== 'owner') return { status: 403, error: 'forbidden' };
+        const cur = await c.query('SELECT role, permissions FROM workspace_members WHERE workspace_id=$1 AND user_id=$2 FOR UPDATE', [wsId, target]);
+        if (!cur.rowCount) return { status: 404, error: 'not found' };
+        const nextRole = body.role == null ? cur.rows[0].role : (['owner','staff','readonly'].includes(body.role) ? body.role : null);
+        if (!nextRole) return { status: 400, error: 'invalid role' };
+        if (target === ctx.session.user_id && nextRole !== 'owner') return { status: 400, error: 'لا يمكن تقليل صلاحية المالك الوحيد' };
+        if (cur.rows[0].role === 'owner' && nextRole !== 'owner') {
+          const cnt = await c.query('SELECT COUNT(*)::int AS c FROM workspace_members WHERE workspace_id=$1 AND role=\'owner\'', [wsId]);
+          if (cnt.rows[0].c <= 1) return { status: 400, error: 'لا يمكن إزالة المالك الوحيد' };
+        }
+        const nextPerms = body.permissions == null ? cur.rows[0].permissions : perms.sanitizeOverrides(body.permissions);
+        await c.query('UPDATE workspace_members SET role=$3, permissions=$4::jsonb WHERE workspace_id=$1 AND user_id=$2',
+          [wsId, target, nextRole, JSON.stringify(nextPerms)]);
+        return { role: nextRole, permissions: nextPerms };
+      });
+      if (changed.status) return mw.json(res, changed.status, { ok: false, error: changed.error });
       await mw.audit(wsId, ctx.session.user_id, 'member.role_changed', req,
-        { role: nextRole, permissions: JSON.stringify(nextPerms) }, 'user', target);
+        { role: changed.role, permissions: JSON.stringify(changed.permissions) }, 'user', target);
       return mw.json(res, 200, { ok: true });
     }
     if (req.method === 'DELETE') {
       const body = await mw.readBody(req, 8192).catch(() => ({}));
       const target = String(body.userId || '');
       if (!validId(target)) return mw.json(res, 400, { ok: false, error: 'invalid user id' });
-      if (target === ctx.session.user_id) {
-        const cnt = await query('SELECT COUNT(*)::int AS c FROM workspace_members WHERE workspace_id=$1 AND role=\'owner\'', [wsId]);
-        if (cnt.rows[0].c <= 1) return mw.json(res, 400, { ok: false, error: 'لا يمكن إزالة المالك الوحيد' });
-      }
-      await query('DELETE FROM workspace_members WHERE workspace_id=$1 AND user_id=$2', [wsId, target]);
+      const removed = await withTx(async c => {
+        await c.query('SELECT id FROM workspaces WHERE id=$1 FOR UPDATE', [wsId]);
+        const actor = await c.query('SELECT role FROM workspace_members WHERE workspace_id=$1 AND user_id=$2 FOR UPDATE', [wsId, ctx.session.user_id]);
+        if (!actor.rowCount || actor.rows[0].role !== 'owner') return { status: 403, error: 'forbidden' };
+        const member = await c.query('SELECT role FROM workspace_members WHERE workspace_id=$1 AND user_id=$2 FOR UPDATE', [wsId, target]);
+        if (!member.rowCount) return { status: 404, error: 'not found' };
+        if (member.rows[0].role === 'owner') {
+          const cnt = await c.query('SELECT COUNT(*)::int AS c FROM workspace_members WHERE workspace_id=$1 AND role=\'owner\'', [wsId]);
+          if (cnt.rows[0].c <= 1) return { status: 400, error: 'لا يمكن إزالة المالك الوحيد' };
+        }
+        await c.query('DELETE FROM workspace_members WHERE workspace_id=$1 AND user_id=$2', [wsId, target]);
+        return { ok: true };
+      });
+      if (removed.status) return mw.json(res, removed.status, { ok: false, error: removed.error });
       await mw.audit(wsId, ctx.session.user_id, 'member.removed', req, {}, 'user', target);
       return mw.json(res, 200, { ok: true });
     }
@@ -236,6 +254,70 @@ async function handle(req, res, p) {
         WHERE workspace_id=$1 ORDER BY id DESC LIMIT 100`, [ctx.workspace.id]
     );
     return mw.json(res, 200, { ok: true, logs: r.rows });
+  }
+
+  const so = p.match(/^\/api\/orders\/([A-Za-z0-9_-]{1,80})\/status$/);
+  if (so && req.method === 'PATCH') {
+    if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
+    const ctx = await resolveWorkspace(req, res, 'staff', 'orders:write');
+    if (!ctx) return;
+    const body = await mw.readBody(req, 4096);
+    try {
+      const tr = await stateMachine.transition(ctx.workspace.id, so[1], body.status, {
+        actor: 'merchant', userId: ctx.session.user_id,
+        reason: body.reason ? String(body.reason).trim().slice(0, 300) : null,
+        ipHash: require('crypto').createHash('sha256').update(mw.clientIp(req)).digest('hex')
+      });
+      const latest = await ord.getState(ctx.workspace.id);
+      return mw.json(res, 200, { ok: true, rev: latest.rev, status: tr.status, restored: tr.restored });
+    } catch (e) {
+      if (e.status) return mw.json(res, e.status, { ok: false, error: e.message });
+      throw e;
+    }
+  }
+
+  if (p === '/api/analytics' && req.method === 'GET') {
+    const ctx = await resolveWorkspace(req, res, 'readonly');
+    if (!ctx) return;
+    const byStatus = await query('SELECT status, COUNT(*)::int AS c FROM orders WHERE workspace_id=$1 GROUP BY status', [ctx.workspace.id]);
+    const bySource = await query('SELECT COALESCE(source,\'(غير محدد)\') AS src, COUNT(*)::int AS c FROM orders WHERE workspace_id=$1 GROUP BY COALESCE(source,\'(غير محدد)\') ORDER BY c DESC', [ctx.workspace.id]);
+    const totals = await query(`SELECT COUNT(*)::int AS total,
+      COUNT(*) FILTER (WHERE status IN ('confirmed','ready','shipped','delivered'))::int AS confirmed,
+      COUNT(*) FILTER (WHERE status='delivered')::int AS delivered,
+      COUNT(*) FILTER (WHERE status='returned')::int AS returned
+      FROM orders WHERE workspace_id=$1`, [ctx.workspace.id]);
+    return mw.json(res, 200, { ok: true, byStatus: byStatus.rows, bySource: bySource.rows, totals: totals.rows[0] });
+  }
+
+  const sh = p.match(/^\/api\/orders\/([A-Za-z0-9_-]{1,80})\/ship$/);
+  if (sh && req.method === 'POST') {
+    if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
+    const ctx = await resolveWorkspace(req, res, 'staff', 'orders:write');
+    if (!ctx) return;
+    const body = await mw.readBody(req, 4096);
+    const tracking = String(body.tracking || '').trim().slice(0, 120);
+    const carrier = String(body.carrier || '').trim().slice(0, 60);
+    try {
+      const made = await platformData.ADAPTERS.manual.create({ tracking, carrier });
+      const out = await withTx(async client => {
+        const prev = await client.query('SELECT status FROM orders WHERE workspace_id=$1 AND id=$2 FOR UPDATE', [ctx.workspace.id, sh[1]]);
+        if (!prev.rowCount) throw Object.assign(new Error('not found'), { status: 404 });
+        if (!stateMachine.canTransition(prev.rows[0].status, 'shipped')) throw Object.assign(new Error('invalid transition'), { status: 409 });
+        const shipment = await client.query(
+          `INSERT INTO shipments(workspace_id,order_id,adapter,external_ref,tracking,status,created_by)
+           VALUES ($1,$2,'manual',$3,$4,'shipped',$5) RETURNING id, external_ref`,
+          [ctx.workspace.id, sh[1], made.external_ref, made.tracking, ctx.session.user_id]
+        );
+        const tr = await stateMachine.transitionIn(client, ctx.workspace.id, sh[1], 'shipped',
+          { actor: 'merchant', userId: ctx.session.user_id, tracking: made.tracking, carrier: made.carrier });
+        return { shipment: shipment.rows[0], tr };
+      });
+      const latest = await ord.getState(ctx.workspace.id);
+      return mw.json(res, 200, { ok: true, rev: latest.rev, status: out.tr.status, shipment: out.shipment });
+    } catch (e) {
+      if (e.status) return mw.json(res, e.status, { ok: false, error: e.message });
+      throw e;
+    }
   }
 
   return false;

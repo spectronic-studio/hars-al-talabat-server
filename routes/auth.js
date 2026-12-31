@@ -15,7 +15,7 @@ function noteFailedLogin(ident) {
   const arr = failedLogins.get(ident) || [];
   arr.push(Date.now());
   failedLogins.set(ident, arr);
-  if (failedLogins.size > 5000) failedLogins.clear();
+  if (failedLogins.size > 5000) failedLogins.delete(failedLogins.keys().next().value);
 }
 
 function publicKey() { return crypto.randomBytes(16).toString('hex'); }
@@ -53,7 +53,7 @@ async function handle(req, res, p, url) {
 
   if (p === '/api/auth/register' && req.method === 'POST') {
     if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
-    if (mw.rateLimited(req, 10, 60000, 'register')) return mw.json(res, 429, { ok: false, error: 'rate limited' });
+    if (await mw.rateLimited(req, 10, 60000, 'register')) return mw.json(res, 429, { ok: false, error: 'rate limited' });
     const body = await mw.readBody(req, 16384);
     const ident = auth.normalizeIdentifier(body.identifier);
     const password = String(body.password || '');
@@ -88,7 +88,7 @@ async function handle(req, res, p, url) {
 
   if (p === '/api/auth/login' && req.method === 'POST') {
     if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
-    if (mw.rateLimited(req, 10, 60000, 'login')) return mw.json(res, 429, { ok: false, error: 'rate limited' });
+    if (await mw.rateLimited(req, 10, 60000, 'login')) return mw.json(res, 429, { ok: false, error: 'rate limited' });
     const body = await mw.readBody(req, 16384);
     const ident = auth.normalizeIdentifier(body.identifier);
     if (!ident || loginThrottled(ident.value)) return mw.json(res, 401, { ok: false, error: 'بيانات الدخول غير صحيحة' });
@@ -99,6 +99,11 @@ async function handle(req, res, p, url) {
       noteFailedLogin(ident.value);
       await mw.audit(null, u.rowCount ? u.rows[0].id : null, 'auth.login_failed', req);
       return mw.json(res, 401, { ok: false, error: 'بيانات الدخول غير صحيحة' });
+    }
+    const secondFactor = await require('../security/account-security').verifyLoginFactor(u.rows[0].id, body.totpCode || body.recoveryCode);
+    if (secondFactor.required && !secondFactor.accepted) {
+      return mw.json(res, 401, { ok: false, error: body.totpCode || body.recoveryCode ? 'رمز التحقق غير صحيح' : 'أدخل رمز المصادقة أو رمز استرداد الحساب',
+        code: body.totpCode || body.recoveryCode ? 'invalid_second_factor' : 'two_factor_required', twoFactorRequired: true });
     }
     // ترقية صامتة للهاشات القديمة بعد التحقق الناجح من كلمة المرور
     if (auth.needsRehash(storedHash)) {
@@ -122,6 +127,53 @@ async function handle(req, res, p, url) {
     if (session) await mw.audit(null, session.user_id, 'auth.logout', req);
     await auth.revokeSession(req, res);
     return mw.json(res, 200, { ok: true });
+  }
+
+  const accountSecurity = require('../security/account-security');
+  if (p === '/api/auth/2fa' && req.method === 'GET') {
+    const ctx = await mw.requireAuth(req, res); if (!ctx) return;
+    return mw.json(res, 200, { ok: true, security: await accountSecurity.status(ctx.session.user_id) });
+  }
+  if (p === '/api/auth/2fa/setup' && req.method === 'POST') {
+    const ctx = await mw.requireAuth(req, res); if (!ctx) return;
+    if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
+    const body = await mw.readBody(req, 4096);
+    const user = await query('SELECT password_hash FROM users WHERE id=$1', [ctx.session.user_id]);
+    if (!auth.verifyPassword(body.password, user.rows[0]?.password_hash)) return mw.json(res, 403, { ok: false, error: 'كلمة المرور غير صحيحة', code: 'invalid_password' });
+    try { const setup = await accountSecurity.beginSetup(ctx.session.user_id); await mw.audit(ctx.workspace?.id, ctx.session.user_id, 'auth.2fa_setup_started', req); return mw.json(res, 200, { ok: true, ...setup }); }
+    catch (e) { if (e.status) return mw.json(res, e.status, { ok: false, error: e.message, code: e.code }); throw e; }
+  }
+  if (p === '/api/auth/2fa/verify' && req.method === 'POST') {
+    const ctx = await mw.requireAuth(req, res); if (!ctx) return;
+    if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
+    const body = await mw.readBody(req, 4096);
+    try { const result = await accountSecurity.completeSetup(ctx.session.user_id, body.code); await mw.audit(ctx.workspace?.id, ctx.session.user_id, 'auth.2fa_enabled', req); return mw.json(res, 200, { ok: true, ...result }); }
+    catch (e) { if (e.status) return mw.json(res, e.status, { ok: false, error: e.message, code: e.code }); throw e; }
+  }
+  if (p === '/api/auth/2fa/disable' && req.method === 'POST') {
+    const ctx = await mw.requireAuth(req, res); if (!ctx) return;
+    if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
+    const body = await mw.readBody(req, 4096);
+    const user = await query('SELECT password_hash FROM users WHERE id=$1', [ctx.session.user_id]);
+    if (!auth.verifyPassword(body.password, user.rows[0]?.password_hash)) return mw.json(res, 403, { ok: false, error: 'كلمة المرور غير صحيحة', code: 'invalid_password' });
+    try { await accountSecurity.disable(ctx.session.user_id, body.code); await mw.audit(ctx.workspace?.id, ctx.session.user_id, 'auth.2fa_disabled', req); return mw.json(res, 200, { ok: true, revokedSessions: true }); }
+    catch (e) { if (e.status) return mw.json(res, e.status, { ok: false, error: e.message, code: e.code }); throw e; }
+  }
+
+  if (p === '/api/auth/password/change' && req.method === 'POST') {
+    const ctx = await mw.requireAuth(req, res); if (!ctx) return;
+    if (!mw.originOk(req)) return mw.json(res, 403, { ok: false, error: 'origin blocked' });
+    if (await mw.rateLimited(req, 5, 15 * 60 * 1000, 'password-change')) return mw.json(res, 429, { ok: false, error: 'rate limited' });
+    const body = await mw.readBody(req, 4096);
+    const currentPassword = String(body.currentPassword || '');
+    const changed = await require('../security/password').changePassword(ctx.session.user_id, currentPassword, body.newPassword);
+    if (changed === 'invalid_new_password') return mw.json(res, 400, { ok: false, error: 'كلمة المرور الجديدة يجب أن تكون بين 12 و1024 محرفاً', code: changed });
+    if (changed === 'password_unchanged') return mw.json(res, 400, { ok: false, error: 'اختر كلمة مرور جديدة مختلفة', code: changed });
+    if (changed !== 'changed') return mw.json(res, 403, { ok: false, error: 'كلمة المرور الحالية غير صحيحة', code: 'invalid_password' });
+    await mw.audit(ctx.workspace?.id, ctx.session.user_id, 'auth.password_changed', req);
+    const secure = process.env.COOKIE_SECURE !== 'false' ? 'Secure; ' : '';
+    res.setHeader('Set-Cookie', `${auth.SESSION_COOKIE}=; HttpOnly; ${secure}SameSite=Lax; Path=/; Max-Age=0`);
+    return mw.json(res, 200, { ok: true, sessionsRevoked: true });
   }
 
   // إدارة الجلسات النشطة دون كشف أي رمز جلسة
