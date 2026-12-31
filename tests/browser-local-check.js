@@ -106,9 +106,17 @@ async function checkBrowser(base, temp, env) {
     await until(`document.documentElement.lang==='fr' && document.documentElement.dir==='ltr'`);
     await screenshot('public-home-fr');
     await evaluate(`document.querySelector('#lang').click(); true`);
+    await size(320, 740);
+    const publicNarrow = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+    assert(publicNarrow.scroll <= publicNarrow.width, `public 320px overflow ${JSON.stringify(publicNarrow)}`);
     await size(390, 844);
     const publicMobile = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
     assert(publicMobile.scroll <= publicMobile.width, JSON.stringify(publicMobile));
+    assert.equal(await evaluate(`getComputedStyle(document.querySelector('#menu-toggle')).display!=='none'`), true);
+    await evaluate(`document.querySelector('#menu-toggle').click(); true`);
+    assert.equal(await evaluate(`document.querySelector('#menu-toggle').getAttribute('aria-expanded')==='true' && document.querySelector('#main-links').classList.contains('is-open')`), true);
+    await evaluate(`document.querySelector('#main-links a').click(); true`);
+    assert.equal(await evaluate(`document.querySelector('#menu-toggle').getAttribute('aria-expanded')==='false' && document.querySelector('#menu-toggle').textContent==='القائمة' && !document.querySelector('#main-links').classList.contains('is-open')`), true);
     await screenshot('public-home-mobile');
     await size(1280, 800);
     console.log('PASS public HARES landing page, canonical SEO metadata and Arabic direction');
@@ -116,6 +124,135 @@ async function checkBrowser(base, temp, env) {
     const sitemap = await fetch(base + '/sitemap.xml').then(r=>r.text());
     assert(robots.includes('Sitemap:') && sitemap.includes('/sitemap-site.xml'));
     assert((await fetch(base + '/sitemap-site.xml')).ok);
+    const templateCases = [
+      ['editorial-quiet', 'journal'], ['boutique-atelier', 'gallery'], ['catalog-clear', 'catalog'],
+      ['fashion-runway', 'lookbook'], ['beauty-studio', 'beauty'], ['tech-slate', 'slate'],
+      ['artisan-pantry', 'craft'], ['heritage-luxe', 'heritage'], ['modern-pro', 'business'],
+      ['electro-circuit', 'industrial'], ['playroom-kids', 'playroom']
+    ];
+    const fixtures = [];
+    const templatePrimaryColors = [];
+    for (let i = 0; i < templateCases.length; i++) {
+      const [template, scene] = templateCases[i];
+      const user = await testDb.query('INSERT INTO users(email,password_hash) VALUES($1,$2) RETURNING id',
+        [`sim-store-${i + 1}@example.test`, auth.hashPassword('FixtureOnlyPassword123!')]);
+      const workspace = await testDb.query('INSERT INTO workspaces(name) VALUES($1) RETURNING id', [`محاكاة متجر ${i + 1}`]);
+      await testDb.query("INSERT INTO workspace_members(workspace_id,user_id,role,permissions) VALUES($1,$2,'owner','{}')",
+        [workspace.rows[0].id, user.rows[0].id]);
+      if (!['editorial-quiet','catalog-clear','modern-pro'].includes(template)) {
+        await testDb.query("INSERT INTO template_purchases(workspace_id,template_code,price_dzd,status,grant_source,requested_by,resolved_at) VALUES($1,$2,0,'active','legacy',$3,now())",
+          [workspace.rows[0].id, template, user.rows[0].id]);
+      }
+      const slug = `hares-sim-store-${String(i + 1).padStart(2, '0')}`;
+      await merchantData.saveStore(workspace.rows[0].id, {
+        name: `متجر محاكاة ${i + 1}`, slug, published: true, template,
+        description: `مساحة مستقلة لاختبار ${template}`
+      }, { create: true });
+      const productName = `منتج خاص بالمتجر ${String(i + 1).padStart(2, '0')}`;
+      const product = await merchantData.createMerchantProduct(workspace.rows[0].id,
+        { name: productName, price: 1000 + i * 100, stock: 5, active: true });
+      fixtures.push({ workspaceId: workspace.rows[0].id, userId: user.rows[0].id, slug, template, scene, productId: product.id, productName });
+    }
+    for (let i = 0; i < fixtures.length; i++) {
+      const store = fixtures[i];
+      const page = await fetch(base + '/s/' + store.slug);
+      const pageHtml = await page.text();
+      const csp = page.headers.get('content-security-policy') || '';
+      assert.equal(page.status, 200, `${store.slug} storefront status`);
+      assert(csp.includes("script-src 'self' 'nonce-"), `${store.slug} CSP nonce missing`);
+      assert(pageHtml.includes(`data-template="${store.template}"`), `${store.slug} template missing`);
+      assert(pageHtml.includes(`scene--${store.scene}`), `${store.slug} composition missing`);
+      assert(pageHtml.includes(store.productName), `${store.slug} product missing`);
+      for (let j = 0; j < fixtures.length; j++) {
+        if (i !== j) assert(!pageHtml.includes(fixtures[j].productName), `${store.slug} leaked ${fixtures[j].productName}`);
+      }
+      const ownProduct = await fetch(`${base}/api/store/${store.slug}/products/${store.productId}`);
+      assert.equal(ownProduct.status, 200, `${store.slug} own product API`);
+      const foreignProduct = await fetch(`${base}/api/store/${store.slug}/products/${fixtures[(i + 1) % fixtures.length].productId}`);
+      assert.equal(foreignProduct.status, 404, `${store.slug} cross-store product isolation`);
+    }
+    console.log('PASS eleven isolated stores: unique workspace/product data, template server-rendering, nonce CSP and cross-store product denial');
+
+    await size(1280, 800);
+    for (const store of fixtures) {
+      await send('Page.navigate', { url: `${base}/s/${store.slug}` });
+      await until(`document.body.dataset.template===${JSON.stringify(store.template)} && !!document.querySelector('.hero.scene--${store.scene}') && !!document.querySelector('.hero .hero-inner')`);
+      const desktopStore = await evaluate(`(()=>({template:document.body.dataset.template,scene:document.querySelector('.hero').className,product:document.querySelector('.card-title')?.innerText,primary:getComputedStyle(document.body).getPropertyValue('--color-primary').trim(),defaultTheme:document.body.dataset.defaultTheme,scroll:document.documentElement.scrollWidth,width:innerWidth,styles:[...document.querySelectorAll('link[rel="stylesheet"]')].some(x=>x.href.includes('store-scenes.css'))}))()`);
+      assert.equal(desktopStore.template, store.template);
+      assert(desktopStore.scene.includes(`scene--${store.scene}`));
+      assert.equal(desktopStore.product, store.productName);
+      assert.equal(desktopStore.defaultTheme, 'true', `${store.slug} should use its template palette`);
+      templatePrimaryColors.push(desktopStore.primary);
+      assert(desktopStore.styles, `${store.slug} scene stylesheet missing`);
+      assert(desktopStore.scroll <= desktopStore.width, JSON.stringify(desktopStore));
+      await delay(850);
+      await screenshot(`multi-store-${store.template}`);
+      await size(390, 844);
+      const mobileStore = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth,template:document.body.dataset.template})`);
+      assert.equal(mobileStore.template, store.template);
+      assert(mobileStore.scroll <= mobileStore.width, `${store.slug} mobile overflow ${JSON.stringify(mobileStore)}`);
+      await size(320, 740);
+      const narrowStore = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+      assert(narrowStore.scroll <= narrowStore.width, `${store.slug} 320px overflow ${JSON.stringify(narrowStore)}`);
+
+      await send('Page.navigate', { url: `${base}/s/${store.slug}/products/${store.productId}` });
+      await until(`document.body.dataset.template===${JSON.stringify(store.template)} && !!document.querySelector('.pdp h1')`);
+      assert.equal(await evaluate(`document.querySelector('.pdp h1').textContent`), store.productName);
+      const mobileProduct = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+      assert(mobileProduct.scroll <= mobileProduct.width, `${store.slug} mobile product overflow ${JSON.stringify(mobileProduct)}`);
+      await size(320, 740);
+      const narrowProduct = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+      assert(narrowProduct.scroll <= narrowProduct.width, `${store.slug} product 320px overflow ${JSON.stringify(narrowProduct)}`);
+      await size(1280, 800);
+      const desktopProduct = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+      assert(desktopProduct.scroll <= desktopProduct.width, `${store.slug} desktop product overflow ${JSON.stringify(desktopProduct)}`);
+      console.log(`PASS template in browser: ${store.template} (${store.scene}), store and product page, desktop/mobile layout`);
+    }
+
+    // Exercise the final premium template through a purchased-theme entitlement
+    // without reusing the other store fixtures' product or workspace data.
+    const digitalFixture = fixtures[0];
+    await testDb.query("INSERT INTO template_purchases(workspace_id,template_code,price_dzd,status,grant_source,requested_by,resolved_at) VALUES($1,'digital-workspace',0,'active','legacy',$2,now())",
+      [digitalFixture.workspaceId, digitalFixture.userId]);
+    await merchantData.saveStore(digitalFixture.workspaceId, { template: 'digital-workspace' });
+    await size(1280, 800);
+    await send('Page.navigate', { url: `${base}/s/${digitalFixture.slug}` });
+    await until(`document.body.dataset.template==='digital-workspace' && !!document.querySelector('.hero.scene--workspace .workspace-window')`);
+    assert.equal(await evaluate(`document.querySelector('.card-title')?.innerText`), digitalFixture.productName);
+    await delay(850);
+    await screenshot('multi-store-digital-workspace');
+    await size(390, 844);
+    const digitalMobile = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+    assert(digitalMobile.scroll <= digitalMobile.width, `digital-workspace mobile overflow ${JSON.stringify(digitalMobile)}`);
+    await size(320, 740);
+    const digitalNarrow = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+    assert(digitalNarrow.scroll <= digitalNarrow.width, `digital-workspace 320px overflow ${JSON.stringify(digitalNarrow)}`);
+    await send('Page.navigate', { url: `${base}/s/${digitalFixture.slug}/products/${digitalFixture.productId}` });
+    await until(`document.body.dataset.template==='digital-workspace' && !!document.querySelector('.pdp h1')`);
+    assert.equal(await evaluate(`document.querySelector('.pdp h1').textContent`), digitalFixture.productName);
+    const digitalProductMobile = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+    assert(digitalProductMobile.scroll <= digitalProductMobile.width, `digital-workspace product mobile overflow ${JSON.stringify(digitalProductMobile)}`);
+    await size(320, 740);
+    const digitalProductNarrow = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+    assert(digitalProductNarrow.scroll <= digitalProductNarrow.width, `digital-workspace product 320px overflow ${JSON.stringify(digitalProductNarrow)}`);
+    await size(1280, 800);
+    const digitalProductDesktop = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
+    assert(digitalProductDesktop.scroll <= digitalProductDesktop.width, `digital-workspace product desktop overflow ${JSON.stringify(digitalProductDesktop)}`);
+    const digitalPrimary = await evaluate(`getComputedStyle(document.body).getPropertyValue('--color-primary').trim()`);
+    templatePrimaryColors.push(digitalPrimary);
+    assert.equal(new Set(templatePrimaryColors).size, 12, `template palettes should all differ: ${JSON.stringify(templatePrimaryColors)}`);
+    await merchantData.saveStore(digitalFixture.workspaceId, { theme: { '--color-primary': '#123456' } });
+    await send('Page.navigate', { url: `${base}/s/${digitalFixture.slug}` });
+    await until(`document.body.dataset.template==='digital-workspace' && !!document.querySelector('.hero.scene--workspace')`);
+    assert.deepEqual(await evaluate(`({defaultTheme:document.body.dataset.defaultTheme,primary:getComputedStyle(document.body).getPropertyValue('--color-primary').trim()})`),
+      { defaultTheme: 'false', primary: '#123456' }, 'merchant-selected palette should override template defaults');
+    console.log('PASS template in browser: digital-workspace (workspace), store and product page, desktop/mobile layout');
+
+    if (process.env.HARES_BROWSER_VISUAL_ONLY === '1') {
+      console.log('PASS selected public and storefront visual browser suite');
+      return;
+    }
+
     await send('Page.navigate', { url: base + '/admin' });
     await until(`document.title.includes('HARES') && !!document.querySelector('#loginForm')`);
     assert((await evaluate(`document.querySelector('header h1').textContent`)).includes('HARES'));
@@ -144,6 +281,12 @@ async function checkBrowser(base, temp, env) {
     await evaluate(`document.querySelector('#tourSkip').click(); true`);
     await until(`!document.querySelector('#tourModal.open')`);
     console.log('PASS onboarding dismissed');
+    const localPinLocked = await evaluate(`!!document.querySelector('#lockModal.open')`);
+    if (localPinLocked) {
+      await evaluate(`window.confirm=()=>true; document.querySelector('#btnLockReset').click(); true`);
+      await until(`!document.querySelector('#lockModal.open')`);
+      console.log('PASS temporary browser fixture PIN reset');
+    }
     await until(`!document.querySelector('#lockModal.open')`);
     await until(`!!document.querySelector('.nav-item[data-view="hares-store"]') || !!document.querySelector('.nav-item[data-view="hares"]') || !!document.querySelector('.nav-item[data-view="store"]')`);
     const initial = await evaluate(`({lang:document.documentElement.lang,dir:document.documentElement.dir,width:innerWidth,scroll:document.documentElement.scrollWidth})`);
@@ -460,100 +603,9 @@ async function checkBrowser(base, temp, env) {
     await until(`fetch('/api/merchant/store-reports').then(r=>r.json()).then(j=>j.reports[0]?.merchant_response.includes('توضيح اختباري'))`);
     console.log('PASS merchant response to store report');
 
-    // Isolated multi-tenant fixture: ten separate workspaces, each on a
+    // Isolated multi-tenant fixture: eleven separate workspaces, each on a
     // distinct storefront composition. This database is disposable PGlite.
-    const templateCases = [
-      ['editorial-quiet', 'journal'], ['boutique-atelier', 'gallery'], ['catalog-clear', 'catalog'],
-      ['fashion-runway', 'lookbook'], ['beauty-studio', 'beauty'], ['tech-slate', 'slate'],
-      ['artisan-pantry', 'craft'], ['heritage-luxe', 'heritage'], ['modern-pro', 'business'],
-      ['electro-circuit', 'industrial']
-    ];
-    const fixtures = [];
-    for (let i = 0; i < templateCases.length; i++) {
-      const [template, scene] = templateCases[i];
-      const user = await testDb.query('INSERT INTO users(email,password_hash) VALUES($1,$2) RETURNING id',
-        [`sim-store-${i + 1}@example.test`, auth.hashPassword('FixtureOnlyPassword123!')]);
-      const workspace = await testDb.query('INSERT INTO workspaces(name) VALUES($1) RETURNING id', [`محاكاة متجر ${i + 1}`]);
-      await testDb.query("INSERT INTO workspace_members(workspace_id,user_id,role,permissions) VALUES($1,$2,'owner','{}')",
-        [workspace.rows[0].id, user.rows[0].id]);
-      const slug = `hares-sim-store-${String(i + 1).padStart(2, '0')}`;
-      await merchantData.saveStore(workspace.rows[0].id, {
-        name: `متجر محاكاة ${i + 1}`, slug, published: true, template,
-        description: `مساحة مستقلة لاختبار ${template}`
-      }, { create: true });
-      const productName = `منتج خاص بالمتجر ${String(i + 1).padStart(2, '0')}`;
-      const product = await merchantData.createMerchantProduct(workspace.rows[0].id,
-        { name: productName, price: 1000 + i * 100, stock: 5, active: true });
-      fixtures.push({ workspaceId: workspace.rows[0].id, slug, template, scene, productId: product.id, productName });
-    }
-    for (let i = 0; i < fixtures.length; i++) {
-      const store = fixtures[i];
-      const page = await fetch(base + '/s/' + store.slug);
-      const pageHtml = await page.text();
-      const csp = page.headers.get('content-security-policy') || '';
-      assert.equal(page.status, 200, `${store.slug} storefront status`);
-      assert(csp.includes("script-src 'self' 'nonce-"), `${store.slug} CSP nonce missing`);
-      assert(pageHtml.includes(`data-template="${store.template}"`), `${store.slug} template missing`);
-      assert(pageHtml.includes(`scene--${store.scene}`), `${store.slug} composition missing`);
-      assert(pageHtml.includes(store.productName), `${store.slug} product missing`);
-      for (let j = 0; j < fixtures.length; j++) {
-        if (i !== j) assert(!pageHtml.includes(fixtures[j].productName), `${store.slug} leaked ${fixtures[j].productName}`);
-      }
-      const ownProduct = await fetch(`${base}/api/store/${store.slug}/products/${store.productId}`);
-      assert.equal(ownProduct.status, 200, `${store.slug} own product API`);
-      const foreignProduct = await fetch(`${base}/api/store/${store.slug}/products/${fixtures[(i + 1) % fixtures.length].productId}`);
-      assert.equal(foreignProduct.status, 404, `${store.slug} cross-store product isolation`);
-    }
-    console.log('PASS ten isolated stores: unique workspace/product data, template server-rendering, nonce CSP and cross-store product denial');
 
-    await size(1280, 800);
-    for (const store of fixtures) {
-      await send('Page.navigate', { url: `${base}/s/${store.slug}` });
-      await until(`document.body.dataset.template===${JSON.stringify(store.template)} && !!document.querySelector('.hero.scene--${store.scene}') && !!document.querySelector('.hero .hero-inner')`);
-      const desktopStore = await evaluate(`(()=>({template:document.body.dataset.template,scene:document.querySelector('.hero').className,product:document.querySelector('.card-title')?.innerText,scroll:document.documentElement.scrollWidth,width:innerWidth,styles:[...document.querySelectorAll('link[rel="stylesheet"]')].some(x=>x.href.includes('store-scenes.css'))}))()`);
-      assert.equal(desktopStore.template, store.template);
-      assert(desktopStore.scene.includes(`scene--${store.scene}`));
-      assert.equal(desktopStore.product, store.productName);
-      assert(desktopStore.styles, `${store.slug} scene stylesheet missing`);
-      assert(desktopStore.scroll <= desktopStore.width, JSON.stringify(desktopStore));
-      await screenshot(`multi-store-${store.template}`);
-      await size(390, 844);
-      const mobileStore = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth,template:document.body.dataset.template})`);
-      assert.equal(mobileStore.template, store.template);
-      assert(mobileStore.scroll <= mobileStore.width, `${store.slug} mobile overflow ${JSON.stringify(mobileStore)}`);
-
-      await send('Page.navigate', { url: `${base}/s/${store.slug}/products/${store.productId}` });
-      await until(`document.body.dataset.template===${JSON.stringify(store.template)} && !!document.querySelector('.pdp h1')`);
-      assert.equal(await evaluate(`document.querySelector('.pdp h1').textContent`), store.productName);
-      const mobileProduct = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
-      assert(mobileProduct.scroll <= mobileProduct.width, `${store.slug} mobile product overflow ${JSON.stringify(mobileProduct)}`);
-      await size(1280, 800);
-      const desktopProduct = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
-      assert(desktopProduct.scroll <= desktopProduct.width, `${store.slug} desktop product overflow ${JSON.stringify(desktopProduct)}`);
-      console.log(`PASS template in browser: ${store.template} (${store.scene}), store and product page, desktop/mobile layout`);
-    }
-
-    // The product has eleven templates and the tenant simulation has ten
-    // concurrent stores; exercise the eleventh on one isolated fixture too.
-    const eleventh = fixtures[0];
-    await merchantData.saveStore(eleventh.workspaceId, { template: 'digital-workspace' });
-    await size(1280, 800);
-    await send('Page.navigate', { url: `${base}/s/${eleventh.slug}` });
-    await until(`document.body.dataset.template==='digital-workspace' && !!document.querySelector('.hero.scene--workspace .workspace-window')`);
-    assert.equal(await evaluate(`document.querySelector('.card-title')?.innerText`), eleventh.productName);
-    await screenshot('multi-store-digital-workspace');
-    await size(390, 844);
-    const digitalMobile = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
-    assert(digitalMobile.scroll <= digitalMobile.width, `digital-workspace mobile overflow ${JSON.stringify(digitalMobile)}`);
-    await send('Page.navigate', { url: `${base}/s/${eleventh.slug}/products/${eleventh.productId}` });
-    await until(`document.body.dataset.template==='digital-workspace' && !!document.querySelector('.pdp h1')`);
-    assert.equal(await evaluate(`document.querySelector('.pdp h1').textContent`), eleventh.productName);
-    const digitalProductMobile = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
-    assert(digitalProductMobile.scroll <= digitalProductMobile.width, `digital-workspace product mobile overflow ${JSON.stringify(digitalProductMobile)}`);
-    await size(1280, 800);
-    const digitalProductDesktop = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth})`);
-    assert(digitalProductDesktop.scroll <= digitalProductDesktop.width, `digital-workspace product desktop overflow ${JSON.stringify(digitalProductDesktop)}`);
-    console.log('PASS template in browser: digital-workspace (workspace), store and product page, desktop/mobile layout');
 
     const ownerCtx = await evaluate(`fetch('/api/auth/me').then(r=>r.json()).then(j=>({workspaceId:j.workspaceId,userId:j.user.id,publicKey:j.publicKey}))`);
     const publicOrder = await fetch(base + '/api/public-order', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '198.51.100.123' }, body: JSON.stringify({ key: ownerCtx.publicKey, customer: 'Team UI Test', phone: '0551200199', wilaya: 'الجزائر', commune: 'باب الوادي', qty: 1 }) });

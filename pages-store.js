@@ -1,6 +1,6 @@
 /* قالب «متجر تحريري هادئ»: عرض فقط، بلا أي قواعد تسعير أو مخزون */
 const { escHtml, WILAYA_NAMES } = require('./pages');
-const { normalizeTemplate, normalizeDesign } = require('./db/store-data');
+const { normalizeTemplate, normalizeDesign, normalizeTheme } = require('./db/store-data');
 const { renderBrandMark } = require('./storefront-scenes');
 const t = (lang, ar, fr) => lang === 'fr' ? fr : ar;
 const suffix = lang => lang === 'fr' ? '?lang=fr' : '';
@@ -58,6 +58,8 @@ function shell({ title, theme, slug, data, body, productLayout = 'standard' }) {
   const l = (ar, fr) => t(lang, ar, fr);
   const design = normalizeDesign(data.sections?.design);
   const template = normalizeTemplate(data.store.template);
+  const baseTheme = normalizeTheme(normalizeTheme({})), activeTheme = normalizeTheme(theme);
+  const defaultTheme = Object.keys(baseTheme).every(key => activeTheme[key] === baseTheme[key]);
   const safeProductLayout = ['standard', 'gallery', 'editorial', 'technical'].includes(productLayout) ? productLayout : 'standard';
   const designAttrs = Object.entries(design).filter(([key, value]) => typeof value === 'string' && !['headline', 'tagline', 'eyebrow'].includes(key))
     .map(([key, value]) => ` data-${key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${value}"`).join('');
@@ -80,7 +82,7 @@ ${require('./store-seo').head(data)}
 <link rel="stylesheet" href="/assets/store-scenes.css">
 <style>${themeStyle(theme)}</style>
 </head>
-<body data-template="${template}" data-product-layout="${safeProductLayout}"${designAttrs}${customFlags} style="${customStyles}">
+<body data-template="${template}" data-default-theme="${defaultTheme}" data-product-layout="${safeProductLayout}"${designAttrs}${customFlags} style="${customStyles}">
 ${data.sections?.hidden?.includes('announcement') ? '' : `<div class="announce">${l('تسوق بسهولة · الدفع عند الاستلام', 'Paiement à la livraison')}</div>`}
 <header class="sh"><div class="wrap sh-in">
   <a class="brand" href="/s/${encodeURIComponent(slug)}${suffix(lang)}">

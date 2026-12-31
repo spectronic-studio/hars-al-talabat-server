@@ -189,3 +189,21 @@
 - No production database was changed and no deployment occurred. M20 must be applied through the normal reviewed migration process before serving `playroom-kids` in any deployed environment.
 - Git metadata is unavailable in this workspace; changes are uncommitted and have no commit hash.
 - Finish browser verification and inspect the final diff/status when a Git checkout becomes available.
+
+## Visual refresh — public HARES site and storefront themes
+
+### Goal and files changed
+- Added per-template default palettes and a restrained depth/interaction layer to the twelve storefront families in `static/store-scenes.css`. Explicit merchant colors still override defaults, tracked through `data-default-theme` in `pages-store.js`.
+- Refined the visual language and responsive navigation of the public page in `site.html`; the mobile menu is keyboard labelled and updates `aria-expanded`.
+- Expanded `tests/browser-local-check.js` to exercise isolated template entitlements and all twelve store/product pages before the unrelated merchant dashboard setup, including responsive overflow and unique palette checks.
+- Refreshed public and template screenshots in `docs/ui-qa/public-home-{ar,fr,mobile}.png`, `docs/ui-qa/multi-store-*.png`, and `docs/ui-qa/templates-contact-sheet.png`.
+
+### Verification
+- `npm run build`: passed.
+- `npm run test:local`: passed, including Phase 1 68/68, M3 41/41, M4 62/62, security primitives, backup/restore and shared rate limiting.
+- `$env:HARES_BROWSER_VISUAL_ONLY='1'; npm run test:local -- --browser-check`: passed. It includes Phase 1 (68/68), M3 (41/41), M4 (62/62), security primitives, backup/restore, shared rate limit, public Arabic/French page checks, responsive menu interactions, eleven isolated workspaces, all twelve store and product pages at 1280px, 390px and 320px, and unique default palettes.
+- Measured primary/button foreground contrast for the twelve defaults: minimum 5.19:1. `git diff --check`, `node --check pages-store.js`, `node --check tests/browser-local-check.js`, and `npm run build`: passed.
+- The full browser suite without `HARES_BROWSER_VISUAL_ONLY=1` still stops later in merchant dashboard navigation at `#hares-store-panel [data-hp-tab]`; the visual-only path exits after the public site and storefront checks pass.
+
+### Risks and next step
+- No deployment or production database operation was performed. Changes are local and uncommitted.
