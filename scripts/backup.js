@@ -4,8 +4,15 @@ const fs = require('fs');
 const path = require('path');
 const { Pool } = require('pg');
 const backupCrypto = require('./backup-crypto');
+const TABLE_ORDER = require('../db/tables');
 
-const TABLES = require('../db/tables');
+
+function ident(name) {
+  if (typeof name !== 'string' || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name)) {
+    throw new Error('اسم جدول غير صالح في قاعدة البيانات');
+  }
+  return '"' + name.replace(/"/g, '""') + '"';
+}
 
 function loadEnv() {
   const f = path.join(__dirname, '..', '.env');
@@ -29,8 +36,19 @@ loadEnv();
     const client = await pool.connect();
     try {
       await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
-      for (const t of TABLES) {
-        const r = await client.query('SELECT * FROM ' + t);
+      const tableRows = await client.query(
+        `SELECT table_name FROM information_schema.tables
+         WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
+         ORDER BY table_name`
+      );
+      const present = new Set(tableRows.rows.map(row => row.table_name));
+      const tables = [
+        ...TABLE_ORDER.filter(name => present.has(name)),
+        ...[...present].filter(name => !TABLE_ORDER.includes(name)).sort()
+      ];
+      if (!tables.includes('schema_migrations')) throw new Error('جدول schema_migrations غير موجود؛ رفض إنشاء نسخة ناقصة');
+      for (const t of tables) {
+        const r = await client.query('SELECT * FROM ' + ident(t));
         dump.tables[t] = r.rows;
       }
       await client.query('COMMIT');
