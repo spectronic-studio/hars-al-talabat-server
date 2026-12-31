@@ -265,7 +265,7 @@ if (require.main === module) {
       // pgcrypto يوفّر gen_random_uuid() في PG < 13؛ في PG 13+ مدمج
       await query('CREATE EXTENSION IF NOT EXISTS pgcrypto').catch(() => {});
       await migrate();
-      console.log('تم تطبيق المخطط بنجاح حتى:', M19_VERSION);
+      console.log('تم تطبيق المخطط بنجاح حتى:', M20_VERSION);
       await pool.end();
     } catch (err) {
       console.error('فشل الترحيل:', err.message);
