@@ -5,6 +5,7 @@ const path = require('path');
 const { Pool } = require('pg');
 const backupCrypto = require('./backup-crypto');
 const TABLE_ORDER = require('../db/tables');
+const { postgresSslOptions } = require('../db/postgres-ssl');
 
 
 function ident(name) {
@@ -30,7 +31,11 @@ loadEnv();
   if (!url) throw new Error('DATABASE_URL غير مضبوط');
   const out = process.argv[2] || path.join(__dirname, '..', '..', '..', 'backups',
     'phase1-db-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json');
-  const pool = new Pool({ connectionString: url, ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true } });
+  const pool = new Pool({ connectionString: url, ssl: postgresSslOptions({
+    connectionString: url,
+    sslMode: process.env.PGSSLMODE,
+    isRender: process.env.RENDER === 'true'
+  }) });
   const dump = { format: 'hars-al-talabat-pg-logical-v1', createdAt: new Date().toISOString(), tables: {} };
   try {
     const client = await pool.connect();

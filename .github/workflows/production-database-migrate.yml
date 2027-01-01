@@ -1,0 +1,83 @@
+name: Production database backup and migration
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply_migrations:
+        description: Confirm applying the checked-in migrations to production
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hares-production-database-migration
+  cancel-in-progress: false
+
+jobs:
+  backup-and-migrate:
+    if: ${{ inputs.apply_migrations }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the selected revision
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify required secrets are present
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          HARES_BACKUP_KEY: ${{ secrets.HARES_BACKUP_KEY }}
+        run: |
+          test -n "$MIGRATION_DATABASE_URL"
+          test "${#HARES_BACKUP_KEY}" -eq 64
+
+      - name: Create encrypted pre-migration backup
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          HARES_BACKUP_KEY: ${{ secrets.HARES_BACKUP_KEY }}
+          PGSSLMODE: require
+          RENDER: "true"
+        run: node scripts/backup.js "hares-pre-migration-${GITHUB_RUN_ID}.enc.json"
+
+      - name: Verify encrypted backup in an isolated schema
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          HARES_BACKUP_KEY: ${{ secrets.HARES_BACKUP_KEY }}
+          PGSSLMODE: require
+          RENDER: "true"
+        run: node scripts/restore-check.js "hares-pre-migration-${GITHUB_RUN_ID}.enc.json"
+
+      - name: Apply database migrations
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          PGSSLMODE: require
+          RENDER: "true"
+        run: npm run migrate
+
+      - name: Verify production schema reached M20
+        env:
+          DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          PGSSLMODE: require
+          RENDER: "true"
+        run: |
+          node -e 'const {Pool}=require("pg"); const {postgresSslOptions}=require("./db/postgres-ssl"); (async()=>{const url=process.env.DATABASE_URL; const pool=new Pool({connectionString:url,ssl:postgresSslOptions({connectionString:url,sslMode:process.env.PGSSLMODE,isRender:true}),max:1,connectionTimeoutMillis:10000}); try { const r=await pool.query("SELECT version FROM schema_migrations WHERE version=$1",["2027-01-05-m20-kids-template"]); if(r.rowCount!==1) throw new Error("M20 verification failed"); console.log("PASS production database is migrated through M20"); } finally { await pool.end(); } })().catch(()=>{console.error("FAIL production M20 verification");process.exit(1)});'
+
+      - name: Preserve encrypted pre-migration backup
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: hares-pre-migration-${{ github.run_id }}
+          path: hares-pre-migration-${{ github.run_id }}.enc.json
+          if-no-files-found: ignore
+          retention-days: 7

@@ -217,3 +217,11 @@
 - `npm run test:security` passed; targeted `npm run test:local -- --browser-check` passed including M20 migration repeat, acceptance, tenant isolation, and all twelve template browser layouts at 1280/390/320px.
 - No production database migration was run and no recent backup was verified from this workspace.
 - Next: create/verify an encrypted production backup, run `MIGRATION_DATABASE_URL=<owner URL> npm run migrate` once using the database owner connection and the production `PGSCHEMA`, then trigger a deploy of the latest `main` commit and verify `/api/health` plus the new public/storefront responses.
+
+## Free hosted migration path — 2027-01-01
+
+- Added `.github/workflows/production-database-migrate.yml`, a manual GitHub Actions path for encrypted backup, isolated restore verification, migration, and M20 verification. It requires an explicit `apply_migrations=true` dispatch, limits token permissions to read-only source checkout, and retains only the encrypted backup artifact for seven days.
+- Updated backup and restore-check scripts to use the shared Render-aware TLS options. The migration CLI already consumes `MIGRATION_DATABASE_URL` and the ordinary app still uses its least-privilege `DATABASE_URL`.
+- `npm run test:security` passed. `npm run test:local` passed, including fresh/repeat M20 migration, local commerce, tenant isolation, platform owner functions, backup/restore, and shared rate-limit coverage. `git diff --check` passed.
+- Current checkout is the linked GitHub repository. GitHub Actions repository secret `MIGRATION_DATABASE_URL` was created, but the attempted replacement with Render's copied external URL triggered GitHub's email identity confirmation. The existing value is not verified and must not be used for migration. `HARES_BACKUP_KEY` is not yet configured. Do not dispatch the migration workflow until both secrets are saved and verified.
+- No production backup or migration was run by this workflow, and no Render deployment was completed during this step. Next: complete GitHub's required account re-verification, set both repository secrets, commit/push this workflow and TLS script changes, then dispatch once and verify M20 before deploying the same commit to Render.

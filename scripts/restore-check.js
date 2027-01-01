@@ -7,6 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { Pool } = require('pg');
 const backupCrypto = require('./backup-crypto');
+const { postgresSslOptions } = require('../db/postgres-ssl');
 
 function loadEnv() {
   const f = path.join(__dirname, '..', '.env');
@@ -37,7 +38,11 @@ function sig(rows) {
   if (!file) throw new Error('مرّر مسار ملف النسخة الاحتياطية');
   const dump = backupCrypto.open(JSON.parse(fs.readFileSync(file, 'utf8')));
   const schema = 'restore_check_' + Date.now().toString(36);
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: true } });
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: postgresSslOptions({
+    connectionString: process.env.DATABASE_URL,
+    sslMode: process.env.PGSSLMODE,
+    isRender: process.env.RENDER === 'true'
+  }) });
   const client = await pool.connect();
   let ok = true;
   try {
