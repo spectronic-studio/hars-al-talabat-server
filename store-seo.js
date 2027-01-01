@@ -1,10 +1,14 @@
 const { query } = require('./db/pool');
 const escape = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 function origin() {
-  try {
-    const u = new URL(process.env.HARES_PUBLIC_ORIGIN || '');
-    return ['http:', 'https:'].includes(u.protocol) && u.pathname === '/' && !u.search && !u.hash ? u.origin : '';
-  } catch { return ''; }
+  for (const candidate of [process.env.HARES_PUBLIC_ORIGIN, process.env.RENDER_EXTERNAL_URL]) {
+    if (!candidate) continue;
+    try {
+      const u = new URL(candidate);
+      if (['http:', 'https:'].includes(u.protocol) && u.pathname === '/' && !u.search && !u.hash) return u.origin;
+    } catch {}
+  }
+  return '';
 }
 const storePath = slug => '/s/' + encodeURIComponent(slug);
 const productPath = (slug, id) => storePath(slug) + '/products/' + encodeURIComponent(id);
